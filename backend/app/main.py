@@ -1,0 +1,63 @@
+from fastapi import FastAPI, Depends, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+from app.routers.audience import router as audience_router
+from app.database import get_db
+
+
+app = FastAPI(
+    title="AI-Powered Multilingual Public Awareness and Mass Communication Platform",
+    description=(
+        "A platform for managing audiences, planning campaigns, "
+        "and communicating public awareness messages."
+    ),
+    version="1.0.0",
+)
+
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(audience_router)
+
+
+@app.get("/")
+def home():
+    return {
+        "message": (
+            "Welcome to the Public Awareness and "
+            "Mass Communication Platform API"
+        )
+    }
+
+
+@app.get("/health")
+def health_check():
+    return {
+        "status": "healthy",
+        "message": "Backend is running successfully",
+    }
+
+
+@app.get("/health/db")
+def database_health_check(db: Session = Depends(get_db)):
+    try:
+        db.execute(text("SELECT 1"))
+
+        return {
+            "status": "healthy",
+            "database": "connected",
+            "message": "PostgreSQL connection is working",
+        }
+
+    except Exception as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Database connection failed",
+        ) from exc
