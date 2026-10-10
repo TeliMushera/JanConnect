@@ -1,12 +1,18 @@
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Body, Depends, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models.role import Role
 from app.models.user import User
 from app.schemas.auth import RegisterRequest
-from app.core.security import hash_password
+from app.core.security import (
+    hash_password,
+    verify_password,
+    create_access_token,
+    decode_access_token,
+)
 
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
@@ -58,10 +64,19 @@ def register_user(
                 detail="Email already exists.",
             )
 
-        # Only allow the predefined roles.
+
+        # Only allow non-admin roles during public registration.
+        requested_role_name = str(payload.role).strip()
+
+        if requested_role_name.lower() == "admin":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Admin accounts cannot be created through public registration.",
+            )
+
         requested_role = (
             db.query(Role)
-            .filter(Role.name == payload.role)
+            .filter(Role.name.ilike(requested_role_name))
             .first()
         )
 
@@ -70,6 +85,7 @@ def register_user(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Invalid role selected.",
             )
+
 
         # Hash the password before storing it.
         user = User(
@@ -106,14 +122,74 @@ def register_user(
 
 
 
-from fastapi.security import OAuth2PasswordBearer
-from fastapi import Body
-from app.core.security import verify_password
+bearer_scheme = HTTPBearer(auto_error=False)
+
+
+def get_current_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    db: Session = Depends(get_db),
+) -> User:
+    if credentials is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    payload = decode_access_token(credentials.credentials)
+
+    try:
+        user_id = int(payload["sub"])
+    except (KeyError, TypeError, ValueError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid authentication token.",
+            headers={"WWW-Authenticate": "Bearer"},
+        ) from exc
+
+    user = db.query(User).filter(User.id == user_id).first()
+
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="User no longer exists.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Your account is inactive.",
+        )
+
+    return user
+
+
+
+def require_role(*allowed_roles: str):
+    def role_checker(
+        current_user: User = Depends(get_current_user),
+    ) -> User:
+        user_role = current_user.role.name.strip().lower()
+        permitted_roles = {
+            role.strip().lower() for role in allowed_roles
+        }
+
+        if user_role not in permitted_roles:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You do not have permission to access this resource.",
+            )
+
+        return current_user
+
+    return role_checker
+
 
 @router.post("/login")
 def login_user(
-    email: str = Body(...),
-    password: str = Body(...),
+    email: str = Body(..., embed=True),
+    password: str = Body(..., embed=True),
     db: Session = Depends(get_db),
 ):
     normalized_email = email.strip().lower()
@@ -122,20 +198,40 @@ def login_user(
 
     if user is None or not verify_password(password, user.password_hash):
         raise HTTPException(
-            status_code=401,
+            status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email address or password.",
         )
 
     if not user.is_active:
         raise HTTPException(
-            status_code=403,
+            status_code=status.HTTP_403_FORBIDDEN,
             detail="Your account is inactive.",
         )
 
+    access_token = create_access_token(user.id)
+
     return {
-        "message": "Login successful.",
-        "user_id": user.id,
-        "name": user.name,
-        "email": user.email,
-        "role": user.role.name,
+        "access_token": access_token,
+        "token_type": "bearer",
+        "user": {
+            "user_id": user.id,
+            "name": user.name,
+            "email": user.email,
+            "role": user.role.name,
+        },
+    }
+
+
+@router.get("/me")
+def get_my_profile(
+    current_user: User = Depends(get_current_user),
+):
+    return {
+        "user_id": current_user.id,
+        "name": current_user.name,
+        "email": current_user.email,
+        "phone": current_user.phone,
+        "organization_name": current_user.organization_name,
+        "role": current_user.role.name,
+        "is_active": current_user.is_active,
     }

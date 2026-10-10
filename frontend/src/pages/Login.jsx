@@ -48,13 +48,21 @@ function Login() {
 
       // Store authentication details only after the backend
       // successfully verifies the user's credentials.
-      const data = response.data;
 
-      if (data.access_token) {
-        localStorage.setItem("access_token", data.access_token);
-      }
 
-      navigate("/dashboard");
+const data = response.data;
+
+if (!data.access_token || !data.user) {
+  setError("Login failed. The server returned an incomplete response.");
+  return;
+}
+
+localStorage.setItem("access_token", data.access_token);
+localStorage.setItem("user", JSON.stringify(data.user));
+
+navigate("/dashboard");
+
+
     } catch (err) {
       if (err.response?.status === 401) {
         setError("Invalid email address or password.");
