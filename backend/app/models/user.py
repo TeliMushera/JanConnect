@@ -1,3 +1,4 @@
+
 from datetime import datetime
 
 from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String
@@ -30,6 +31,11 @@ class User(Base):
     phone: Mapped[str | None] = mapped_column(
         String(20),
         nullable=True,
+    )
+
+    organization_name: Mapped[str] = mapped_column(
+        String(150),
+        nullable=False,
     )
 
     password_hash: Mapped[str] = mapped_column(

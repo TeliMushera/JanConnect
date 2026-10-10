@@ -1,5 +1,16 @@
+import Register from "./pages/Register";
+import Login from "./pages/Login";
+
 import { useEffect, useState } from "react";
-import { BrowserRouter, Routes, Route, Link, NavLink, Outlet } from "react-router-dom";
+import {
+  BrowserRouter,
+  Routes,
+  Route,
+  Link,
+  NavLink,
+  Outlet,
+  useLocation,
+} from "react-router-dom";
 import { api } from "./services/api";
 import {
   Megaphone,
@@ -21,11 +32,6 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import "./App.css";
-
-/* ------------------------------------------------------------------ */
-/*  API service (later move this block to src/services/api.js)         */
-/* ------------------------------------------------------------------ */
-
 
 function useHealth() {
   const [status, setStatus] = useState("checking");
@@ -89,10 +95,6 @@ const STEPS = [
     body: "Track opens, clicks, replies and feedback sentiment by language, so the next message works harder.",
   },
 ];
-
-/* ------------------------------------------------------------------ */
-/*  Shared layout pieces                                               */
-/* ------------------------------------------------------------------ */
 
 function Logo({ light = false }) {
   return (
@@ -188,18 +190,28 @@ function Footer({ health }) {
   );
 }
 
+
+
 function PublicLayout() {
   const health = useHealth();
+  const { pathname } = useLocation();
+
+  const isAuthPage =
+    pathname === "/login" || pathname === "/register";
+
   return (
-    <>
+    <div className={isAuthPage ? "public-layout auth-layout" : "public-layout"}>
       <Navbar />
-      <main>
+
+      <main className="public-main">
         <Outlet />
       </main>
-      <Footer health={health} />
-    </>
+
+      {!isAuthPage && <Footer health={health} />}
+    </div>
   );
 }
+
 
 /* Sidebar placeholder: used by the logged-in area in later tasks */
 const SIDE_ITEMS = [
@@ -239,10 +251,6 @@ function DashboardPlaceholder() {
     </div>
   );
 }
-
-/* ------------------------------------------------------------------ */
-/*  Landing page                                                       */
-/* ------------------------------------------------------------------ */
 
 function MessageDemo() {
   const [lang, setLang] = useState(0);
@@ -470,56 +478,50 @@ function Landing() {
   );
 }
 
-/* ------------------------------------------------------------------ */
-/*  Auth pages (UI only; wired to the backend in the next task)        */
-/* ------------------------------------------------------------------ */
-
-function AuthPage({ mode }) {
-  const isLogin = mode === "login";
+function AuthPage() {
   return (
     <section className="auth">
       <div className="auth-side">
         <Logo light />
-        <h1>{isLogin ? "Welcome back." : "Reach more people, in more languages."}</h1>
-        <p>
-          {isLogin
-            ? "Pick up your campaigns where you left them."
-            : "Set up your workspace and plan your first campaign in minutes."}
-        </p>
-        <span className="auth-badge"><ShieldCheck size={16} /> Recipient data stays private</span>
+        <h1>Welcome back.</h1>
+        <p>Pick up your campaigns where you left them.</p>
+        <span className="auth-badge">
+          <ShieldCheck size={16} /> Recipient data stays private
+        </span>
       </div>
 
       <form className="auth-form" onSubmit={(e) => e.preventDefault()}>
-        <h2>{isLogin ? "Log in" : "Create your account"}</h2>
-        {!isLogin && (
-          <label>
-            Full name
-            <input type="text" placeholder="Your name" required />
-          </label>
-        )}
+        <h2>Log in</h2>
+
         <label>
           Email
-          <input type="email" placeholder="name@organisation.org" required />
+          <input
+            type="email"
+            placeholder="name@organisation.org"
+            required
+          />
         </label>
+
         <label>
           Password
-          <input type="password" placeholder="At least 8 characters" required minLength={8} />
+          <input
+            type="password"
+            placeholder="Enter your password"
+            required
+          />
         </label>
+
         <button className="btn btn-primary btn-lg" type="submit">
-          {isLogin ? "Log in" : "Create account"}
+          Log in
         </button>
+
         <p className="auth-switch">
-          {isLogin ? "New here? " : "Already registered? "}
-          <Link to={isLogin ? "/register" : "/login"}>{isLogin ? "Create an account" : "Log in"}</Link>
+          New here? <Link to="/register">Create an account</Link>
         </p>
       </form>
     </section>
   );
 }
-
-/* ------------------------------------------------------------------ */
-/*  Routes                                                             */
-/* ------------------------------------------------------------------ */
 
 function App() {
   return (
@@ -527,8 +529,8 @@ function App() {
       <Routes>
         <Route element={<PublicLayout />}>
           <Route path="/" element={<Landing />} />
-          <Route path="/login" element={<AuthPage mode="login" />} />
-          <Route path="/register" element={<AuthPage mode="register" />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Register />} />
         </Route>
         <Route path="/dashboard" element={<AppLayout />}>
           <Route index element={<DashboardPlaceholder />} />

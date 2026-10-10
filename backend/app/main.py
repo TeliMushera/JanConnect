@@ -4,6 +4,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 from app.routers.audience import router as audience_router
 from app.database import get_db
+from app.routers.auth import router as auth_router
 
 
 app = FastAPI(
@@ -25,6 +26,8 @@ app.add_middleware(
 )
 
 app.include_router(audience_router)
+
+app.include_router(auth_router)
 
 
 @app.get("/")
