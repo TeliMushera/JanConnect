@@ -1,6 +1,7 @@
 import Register from "./pages/Register";
 import Login from "./pages/Login";
 import UserManagement from "./pages/UserManagement";
+import AudienceManagement from "./pages/AudienceManagement";
 
 import { useEffect, useState } from "react";
 import {
@@ -672,6 +673,7 @@ function App() {
 
 <Route path="/dashboard" element={<AppLayout />}>
   <Route index element={<DashboardPlaceholder />} />
+  <Route path="audience" element={<AudienceManagement />} />
   <Route path="users" element={<UserManagement />} />
   <Route path="*" element={<DashboardPlaceholder />} />
 </Route>
