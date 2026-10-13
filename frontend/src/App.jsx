@@ -2,6 +2,7 @@ import Register from "./pages/Register";
 import Login from "./pages/Login";
 import UserManagement from "./pages/UserManagement";
 import AudienceManagement from "./pages/AudienceManagement";
+import SegmentManagement from "./pages/SegmentManagement";
 
 import { useEffect, useState } from "react";
 import {
@@ -290,6 +291,7 @@ function ProtectedRoute() {
 const SIDE_ITEMS = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { to: "/dashboard/audience", label: "Audience", icon: Users },
+  { to: "/dashboard/segments", label: "Segments", icon: Users },
   { to: "/dashboard/campaigns", label: "Campaigns", icon: Send },
   { to: "/dashboard/settings", label: "Settings", icon: Settings },
   {
@@ -674,6 +676,7 @@ function App() {
 <Route path="/dashboard" element={<AppLayout />}>
   <Route index element={<DashboardPlaceholder />} />
   <Route path="audience" element={<AudienceManagement />} />
+  <Route path="segments" element={<SegmentManagement />} />
   <Route path="users" element={<UserManagement />} />
   <Route path="*" element={<DashboardPlaceholder />} />
 </Route>

@@ -6,6 +6,7 @@ from app.routers.audience import router as audience_router
 from app.database import get_db
 from app.routers.auth import router as auth_router
 from app.routers.admin import router as admin_router
+from app.routers.segments import router as segments_router
 
 
 app = FastAPI(
@@ -31,6 +32,8 @@ app.include_router(audience_router)
 app.include_router(auth_router)
 
 app.include_router(admin_router)
+
+app.include_router(segments_router)
 
 @app.get("/")
 def home():
