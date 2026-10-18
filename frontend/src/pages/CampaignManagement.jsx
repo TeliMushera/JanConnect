@@ -1,0 +1,747 @@
+import { useEffect, useState } from "react";
+import { X } from "lucide-react";
+import { api } from "../services/api";
+
+const initialForm = {
+  title: "",
+  description: "",
+  campaign_type: "Awareness",
+  objective: "",
+  target_segments: [],
+  channels: ["Email"],
+  priority: "Normal",
+  created_by: "1",
+  start_date: "",
+  end_date: "",
+};
+
+function getErrorMessage(error) {
+  const detail = error.response?.data?.detail;
+
+  if (Array.isArray(detail)) {
+    return detail
+      .map((item) =>
+        typeof item === "object"
+          ? `${item.loc?.join(".") || "Field"}: ${item.msg || "Invalid value"}`
+          : String(item),
+      )
+      .join(" | ");
+  }
+
+  if (typeof detail === "string") {
+    return detail;
+  }
+
+  if (detail && typeof detail === "object") {
+    return JSON.stringify(detail);
+  }
+
+  return error.message || "Something went wrong.";
+}
+
+const statuses = [
+  "Draft",
+  "In Review",
+  "Approved",
+  "Scheduled",
+  "Running",
+  "Completed",
+  "Failed",
+];
+
+export default function CampaignManagement() {
+  const [campaigns, setCampaigns] = useState([]);
+  const [templates, setTemplates] = useState([]);
+  const [selectedTemplateId, setSelectedTemplateId] = useState("");
+  const [templatePreview, setTemplatePreview] = useState("");
+  const [segments, setSegments] = useState([]);
+  const [segmentsLoading, setSegmentsLoading] = useState(true);
+  const [segmentsError, setSegmentsError] = useState("");
+  const [form, setForm] = useState(initialForm);
+  const [step, setStep] = useState(1);
+  const [editingId, setEditingId] = useState(null);
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [message, setMessage] = useState("");
+  const [showForm, setShowForm] = useState(false);
+
+  async function loadCampaigns() {
+    try {
+      const response = await api.get("/api/campaigns/", {
+        params: { search, status: statusFilter || undefined },
+      });
+      setCampaigns(response.data);
+    } catch (error) {
+      setMessage(getErrorMessage(error));
+    }
+  }
+
+  async function loadSegments() {
+    setSegmentsLoading(true);
+    setSegmentsError("");
+
+    try {
+      const response = await api.get("/api/segments/");
+      const data = response.data;
+
+      const segmentList = Array.isArray(data)
+        ? data
+        : Array.isArray(data?.items)
+          ? data.items
+          : Array.isArray(data?.segments)
+            ? data.segments
+            : null;
+
+      if (!segmentList) {
+        throw new Error("The segments API returned an unexpected response.");
+      }
+
+      setSegments(segmentList);
+    } catch (error) {
+      setSegments([]);
+      setSegmentsError(
+        error.response?.data?.detail ||
+          error.message ||
+          "Unable to load audience segments.",
+      );
+    } finally {
+      setSegmentsLoading(false);
+    }
+  }
+
+  async function loadTemplates() {
+    try {
+      const response = await api.get("/api/templates/");
+      const data = response.data;
+
+      setTemplates(Array.isArray(data) ? data : []);
+    } catch (error) {
+      setMessage(getErrorMessage(error));
+    }
+  }
+
+  useEffect(() => {
+    loadCampaigns();
+  }, [search, statusFilter]);
+
+  useEffect(() => {
+    loadSegments();
+    loadTemplates();
+  }, []);
+
+  function updateField(event) {
+    setForm({ ...form, [event.target.name]: event.target.value });
+  }
+
+  function useTemplate(event) {
+    const templateId = event.target.value;
+    setSelectedTemplateId(templateId);
+
+    const template = templates.find((item) => String(item.id) === templateId);
+
+    if (!template) {
+      setTemplatePreview("");
+      return;
+    }
+
+    const content = template.content || template.body || "";
+    const campaignType = [
+      "Awareness",
+      "Emergency Alert",
+      "Educational",
+      "Organizational Announcement",
+    ].includes(template.template_type)
+      ? template.template_type
+      : form.campaign_type;
+
+    setForm((previous) => ({
+      ...previous,
+      title: template.name || template.title || previous.title,
+      campaign_type: campaignType,
+      description: content,
+      priority: campaignType === "Emergency Alert" ? "High" : previous.priority,
+    }));
+
+    // setTemplatePreview(
+    //   content.replaceAll("{name}", "Ananya").replaceAll("{area}", "Bengaluru"),
+    // );
+
+    setTemplatePreview(content);
+  }
+
+  function toggleItem(field, value) {
+    setForm((previous) => ({
+      ...previous,
+      [field]: previous[field].includes(value)
+        ? previous[field].filter((item) => item !== value)
+        : [...previous[field], value],
+    }));
+  }
+
+  function resetForm() {
+    setForm(initialForm);
+    setStep(1);
+    setEditingId(null);
+    setSelectedTemplateId("");
+    setTemplatePreview("");
+    setShowForm(false);
+  }
+
+  async function saveCampaign(event) {
+    event.preventDefault();
+    setMessage("");
+
+    const payload = {
+      ...form,
+      created_by: Number(form.created_by),
+      target_segments: form.target_segments.map(Number),
+      start_date: form.start_date
+        ? new Date(form.start_date).toISOString()
+        : null,
+      end_date: form.end_date ? new Date(form.end_date).toISOString() : null,
+      status: "Draft",
+      priority:
+        form.campaign_type === "Emergency Alert" ? "High" : form.priority,
+    };
+
+    try {
+      if (editingId) {
+        await api.put(`/api/campaigns/${editingId}`, payload);
+        setMessage("Campaign updated successfully.");
+      } else {
+        await api.post("/api/campaigns/", payload);
+        setMessage("Campaign saved as draft.");
+      }
+
+      resetForm();
+      await loadCampaigns();
+    } catch (error) {
+      console.error(
+        "SAVE ERROR DETAILS:",
+        JSON.stringify(error.response?.data, null, 2),
+      );
+
+      setMessage(getErrorMessage(error));
+    }
+  }
+
+  async function editCampaign(campaign) {
+    setEditingId(campaign.id);
+    setForm({
+      title: campaign.title,
+      description: campaign.description || "",
+      campaign_type: campaign.campaign_type,
+      objective: campaign.objective || "",
+      target_segments: campaign.target_segments || [],
+      channels: campaign.channels || [],
+      priority: campaign.priority,
+      created_by: String(campaign.created_by),
+      start_date: campaign.start_date ? campaign.start_date.slice(0, 16) : "",
+      end_date: campaign.end_date ? campaign.end_date.slice(0, 16) : "",
+    });
+    setStep(1);
+    setShowForm(true);
+  }
+
+  async function deleteCampaign(id) {
+    if (!window.confirm("Delete this campaign?")) return;
+
+    try {
+      await api.delete(`/api/campaigns/${id}`);
+      setMessage("Campaign deleted.");
+      await loadCampaigns();
+    } catch (error) {
+      setMessage(getErrorMessage(error));
+    }
+  }
+
+  const viewCampaign = (campaign) => {
+  alert(
+    `Campaign Details\n\n` +
+    `Title: ${campaign.title}\n` +
+    `Type: ${campaign.campaign_type}\n` +
+    `Objective: ${campaign.objective}\n` +
+    `Priority: ${campaign.priority}\n` +
+    `Status: ${campaign.status}\n` +
+    `Channels: ${(campaign.channels || []).join(", ")}`
+  );
+};
+
+  async function cloneCampaign(id) {
+    try {
+      await api.post(`/api/campaigns/${id}/clone`);
+      setMessage("Campaign cloned as a draft.");
+      await loadCampaigns();
+    } catch (error) {
+      setMessage(getErrorMessage(error));
+    }
+  }
+
+  async function changeStatus(id, status) {
+    try {
+      await api.patch(`/api/campaigns/${id}/status`, null, {
+        params: { status },
+      });
+      setMessage("Campaign status updated.");
+      await loadCampaigns();
+    } catch (error) {
+      setMessage(getErrorMessage(error));
+    }
+  }
+
+  return (
+    <main className="task-page">
+      <header className="page-heading">
+        <div>
+          <p className="eyebrow">CAMPAIGN PLANNING</p>
+          <h1>Campaign Management</h1>
+          <p>Plan, organize, and manage public awareness campaigns.</p>
+        </div>
+        <button
+          className="button-primary"
+          onClick={() => {
+            resetForm();
+            setShowForm(true);
+          }}
+        >
+          + New Campaign
+        </button>
+      </header>
+
+      {message && <p className="notice">{message}</p>}
+
+      {showForm && (
+      <div className="modal-backdrop" role="dialog" aria-modal="true">
+      <section className="task-card modal-card modal-wide">
+        <button type="button" className="modal-close" aria-label="Close form" onClick={resetForm}>
+            <X size={18} />
+          </button>
+        <h2>{editingId ? "Edit campaign" : "Create a campaign"}</h2>
+
+        <div className="wizard-steps">
+          {[1, 2, 3, 4].map((number) => (
+            <button
+              type="button"
+              key={number}
+              className={step === number ? "wizard-step active" : "wizard-step"}
+              onClick={() => setStep(number)}
+            >
+              {number}.{" "}
+              {["Basic Info", "Audience", "Delivery", "Review"][number - 1]}
+            </button>
+          ))}
+        </div>
+
+        <form
+          className="task-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+
+            if (step !== 4) {
+              return;
+            }
+
+            saveCampaign(event);
+          }}
+        >
+          {step === 1 && (
+            <>
+              <label>
+                Use a saved template
+                <select value={selectedTemplateId} onChange={useTemplate}>
+                  <option value="">Start without a template</option>
+
+                  {templates.map((template) => (
+                    <option key={template.id} value={String(template.id)}>
+                      {template.name || template.title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              {templatePreview && (
+                <div className="preview-panel">
+                  <h3>Template message preview</h3>
+                  <p>{templatePreview}</p>
+                  <p className="helper-text">
+                    Sample values: name = Ananya, area = Bengaluru.
+                  </p>
+                </div>
+              )}
+              <label>
+                Campaign title
+                <input
+                  name="title"
+                  value={form.title}
+                  onChange={updateField}
+                  required
+                />
+              </label>
+
+              <label>
+                Campaign type
+                <select
+                  name="campaign_type"
+                  value={form.campaign_type}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    setForm({
+                      ...form,
+                      campaign_type: value,
+                      priority:
+                        value === "Emergency Alert" ? "High" : form.priority,
+                    });
+                  }}
+                >
+                  <option>Awareness</option>
+                  <option>Emergency Alert</option>
+                  <option>Educational</option>
+                  <option>Organizational Announcement</option>
+                </select>
+              </label>
+
+              <label>
+                Objective
+                <textarea
+                  name="objective"
+                  value={form.objective}
+                  onChange={updateField}
+                  rows="3"
+                  placeholder="What should this campaign achieve?"
+                />
+              </label>
+
+              <label>
+                Description
+                <textarea
+                  name="description"
+                  value={form.description}
+                  onChange={updateField}
+                  rows="3"
+                />
+              </label>
+
+              <label>
+                Created by — existing user ID
+                <input
+                  name="created_by"
+                  type="number"
+                  min="1"
+                  value={form.created_by}
+                  onChange={updateField}
+                  required
+                />
+              </label>
+            </>
+          )}
+          {step === 2 && (
+            <section className="campaign-step-content">
+              <div className="campaign-step-heading">
+                <span className="campaign-step-number">STEP 2</span>
+                <h3>Choose your audience</h3>
+                <p>
+                  Select the audience groups that should receive this
+                  announcement.
+                </p>
+              </div>
+
+              {segmentsLoading && (
+                <div className="campaign-info-panel">
+                  Loading audience segments...
+                </div>
+              )}
+
+              {!segmentsLoading && segmentsError && (
+                <div className="campaign-error-panel">
+                  <strong>We couldn't load your segments.</strong>
+                  <p>{segmentsError}</p>
+                  <button
+                    type="button"
+                    className="button-secondary"
+                    onClick={loadSegments}
+                  >
+                    Try again
+                  </button>
+                </div>
+              )}
+
+              {!segmentsLoading && !segmentsError && segments.length === 0 && (
+                <div className="campaign-info-panel">
+                  <h4>No audience segments yet</h4>
+                  <p>
+                    Go to the Segments page, create an audience group, and
+                    return here. You can continue without selecting a segment
+                    for this draft.
+                  </p>
+                </div>
+              )}
+
+              {!segmentsLoading && !segmentsError && segments.length > 0 && (
+                <>
+                  <div className="campaign-selection-summary">
+                    <strong>{form.target_segments.length}</strong> segment(s)
+                    selected
+                  </div>
+
+                  <div className="campaign-segment-list">
+                    {segments.map((segment) => (
+                      <label
+                        className="campaign-segment-option"
+                        key={segment.id}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={form.target_segments.includes(
+                            Number(segment.id),
+                          )}
+                          onChange={() =>
+                            toggleItem("target_segments", Number(segment.id))
+                          }
+                        />
+
+                        <span className="campaign-segment-details">
+                          <strong>{segment.name}</strong>
+                          <span>{segment.description || "Audience group"}</span>
+                        </span>
+
+                        <span className="campaign-segment-check">
+                          {form.target_segments.includes(Number(segment.id))
+                            ? "Selected"
+                            : "Select"}
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                </>
+              )}
+            </section>
+          )}
+
+          {step === 3 && (
+            <>
+              <h3>Delivery channels</h3>
+
+              {[
+                "Email",
+                "SMS",
+                "WhatsApp",
+                "Mobile App",
+                "Web",
+                "Social Media",
+              ].map((channel) => (
+                <label className="check-row" key={channel}>
+                  <input
+                    type="checkbox"
+                    checked={form.channels.includes(channel)}
+                    onChange={() => toggleItem("channels", channel)}
+                  />
+                  {channel}
+                </label>
+              ))}
+
+              <div className="form-grid">
+                <label>
+                  Start date and time
+                  <input
+                    type="datetime-local"
+                    name="start_date"
+                    value={form.start_date}
+                    onChange={updateField}
+                  />
+                </label>
+
+                <label>
+                  End date and time
+                  <input
+                    type="datetime-local"
+                    name="end_date"
+                    value={form.end_date}
+                    onChange={updateField}
+                  />
+                </label>
+              </div>
+
+              <label>
+                Priority
+                <select
+                  name="priority"
+                  value={
+                    form.campaign_type === "Emergency Alert"
+                      ? "High"
+                      : form.priority
+                  }
+                  disabled={form.campaign_type === "Emergency Alert"}
+                  onChange={updateField}
+                >
+                  <option>Low</option>
+                  <option>Normal</option>
+                  <option>High</option>
+                </select>
+              </label>
+            </>
+          )}
+
+          {step === 4 && (
+            <div className="preview-panel">
+              <h3>Review your campaign</h3>
+              <p>
+                <strong>Title:</strong> {form.title}
+              </p>
+              <p>
+                <strong>Type:</strong> {form.campaign_type}
+              </p>
+              <p>
+                <strong>Objective:</strong> {form.objective || "Not specified"}
+              </p>
+              <p>
+                <strong>Segments:</strong> {form.target_segments.length}
+              </p>
+              <p>
+                <strong>Channels:</strong>{" "}
+                {form.channels.join(", ") || "None selected"}
+              </p>
+              <p>
+                <strong>Priority:</strong>{" "}
+                {form.campaign_type === "Emergency Alert"
+                  ? "High"
+                  : form.priority}
+              </p>
+              <p>
+                <strong>Status:</strong> Draft
+              </p>
+              <p>
+                Saving will create a draft. You can update its status later.
+              </p>
+            </div>
+          )}
+
+          <div className="task-actions">
+            {step > 1 && (
+              <button
+                type="button"
+                className="button-secondary"
+                onClick={() => setStep(step - 1)}
+              >
+                Previous
+              </button>
+            )}
+
+            {step < 4 ? (
+              <button
+                type="button"
+                className="button-primary"
+                onClick={() => {
+                  setStep((current) => {
+                    const nextStep = Math.min(current + 1, 4);
+                    console.log("Campaign step:", current, "→", nextStep);
+                    return nextStep;
+                  });
+                }}
+              >
+                Next
+              </button>
+            ) : (
+              <button type="submit" className="button-primary">
+                Save as Draft
+              </button>
+            )}
+
+            <button
+              type="button"
+              className="button-secondary"
+              onClick={resetForm}
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      </section>
+      </div>
+      )}
+
+      <section className="task-card">
+        <div className="section-heading">
+          <h2>Campaigns</h2>
+          <input
+            placeholder="Search campaigns..."
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+          <select
+            aria-label="Filter campaigns by status"
+            value={statusFilter}
+            onChange={(event) => setStatusFilter(event.target.value)}
+          >
+            <option value="">All statuses</option>
+            {statuses.map((status) => (
+              <option key={status}>{status}</option>
+            ))}
+          </select>
+        </div>
+
+        <div className="template-list">
+          {campaigns.map((campaign) => (
+            <article className="template-item" key={campaign.id}>
+              <div>
+                <h3>{campaign.title}</h3>
+                <p>
+                  {campaign.campaign_type} · Priority: {campaign.priority}
+                </p>
+                <p>{campaign.description}</p>
+                <span
+                  className={`status-badge status-${campaign.status.toLowerCase().replaceAll(" ", "-")}`}
+                >
+                  {campaign.status}
+                </span>
+              </div>
+
+              <div className="task-actions">
+                <button
+                  className="button-secondary"
+                  onClick={() => editCampaign(campaign)}
+                >
+                  Edit
+                </button>
+
+                <button
+                  className="button-secondary"
+                  onClick={() => viewCampaign(campaign)}
+                >
+                  View
+                </button>
+
+                <button
+                  className="button-secondary"
+                  onClick={() => cloneCampaign(campaign.id)}
+                >
+                  Clone
+                </button>
+
+                <button
+                  className="button-danger"
+                  onClick={() => deleteCampaign(campaign.id)}
+                >
+                  Delete
+                </button>
+
+                <select
+                  aria-label={`Change status for ${campaign.title}`}
+                  value={campaign.status}
+                  onChange={(event) =>
+                    changeStatus(campaign.id, event.target.value)
+                  }
+                >
+                  {statuses.map((status) => (
+                    <option key={status}>{status}</option>
+                  ))}
+                </select>
+              </div>
+            </article>
+          ))}
+
+          {campaigns.length === 0 && <p>No campaigns found.</p>}
+        </div>
+      </section>
+    </main>
+  );
+}

@@ -46,6 +46,7 @@ export default function SegmentManagement() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [editingId, setEditingId] = useState(null);
+  const [showForm, setShowForm] = useState(false);
   const [selectedSegment, setSelectedSegment] = useState(null);
   const [members, setMembers] = useState([]);
   const [languageCounts, setLanguageCounts] = useState([]);
@@ -202,7 +203,7 @@ function updateRule(index, key, value) {
     setSelectedSegment(null);
     setError("");
     setMessage("");
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    setShowForm(true);
   }
 
   async function saveSegment(event) {
@@ -238,6 +239,7 @@ function updateRule(index, key, value) {
       setRules([newRule()]);
       setLogic("AND");
       setPreview(null);
+      setShowForm(false);
     } catch (err) {
       setError(err.response?.data?.detail || "Could not save the segment.");
     } finally {
@@ -302,7 +304,13 @@ function updateRule(index, key, value) {
             Build targeted groups using audience attributes and filter rules.
           </p>
         </div>
-        <button className="segment-button secondary" onClick={startNew}>
+        <button
+          className="segment-button primary"
+          onClick={() => {
+            startNew();
+            setShowForm(true);
+          }}
+        >
           <Plus size={17} /> New segment
         </button>
       </div>
@@ -310,7 +318,12 @@ function updateRule(index, key, value) {
       {message && <div className="segment-notice success">{message}</div>}
       {error && <div className="segment-notice error">{error}</div>}
 
-      <section className="segment-card">
+      {showForm && (
+      <div className="modal-backdrop" role="dialog" aria-modal="true">
+      <section className="segment-card modal-card modal-wide">
+        <button type="button" className="modal-close" aria-label="Close form" onClick={() => { startNew(); setShowForm(false); }}>
+          <X size={18} />
+        </button>
         <div className="segment-card-heading">
           <div>
             <h2>{editingId ? "Edit segment" : "Build a segment"}</h2>
@@ -534,18 +547,21 @@ function updateRule(index, key, value) {
                   ? "Update segment"
                   : "Save segment"}
             </button>
-            {editingId && (
-              <button
-                type="button"
-                className="segment-button secondary"
-                onClick={startNew}
-              >
-                <X size={16} /> Cancel edit
-              </button>
-            )}
+            <button
+              type="button"
+              className="segment-button secondary"
+              onClick={() => {
+                startNew();
+                setShowForm(false);
+              }}
+            >
+              <X size={16} /> Cancel
+            </button>
           </div>
         </form>
       </section>
+      </div>
+      )}
 
       <section className="segment-card">
         <div className="segment-card-heading">
@@ -564,7 +580,7 @@ function updateRule(index, key, value) {
 
         {segments.length === 0 ? (
           <p className="segment-empty">
-            No segments saved yet. Create your first segment above.
+            No segments saved yet. Click "New segment" to create your first one.
           </p>
         ) : (
           <div className="segment-table-wrap">

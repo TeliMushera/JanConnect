@@ -3,6 +3,9 @@ import Login from "./pages/Login";
 import UserManagement from "./pages/UserManagement";
 import AudienceManagement from "./pages/AudienceManagement";
 import SegmentManagement from "./pages/SegmentManagement";
+import CampaignManagement from "./pages/CampaignManagement";
+import TemplateLibrary from "./pages/TemplateLibrary";
+import Dashboard from "./pages/Dashboard";
 
 import { useEffect, useState } from "react";
 import {
@@ -293,6 +296,11 @@ const SIDE_ITEMS = [
   { to: "/dashboard/audience", label: "Audience", icon: Users },
   { to: "/dashboard/segments", label: "Segments", icon: Users },
   { to: "/dashboard/campaigns", label: "Campaigns", icon: Send },
+  {
+    to: "/dashboard/templates",
+    label: "Template Library",
+    icon: Mail,
+  },
   { to: "/dashboard/settings", label: "Settings", icon: Settings },
   {
     to: "/dashboard/users",
@@ -352,28 +360,16 @@ function AppLayout() {
       </aside>
       <section className="app-content">
         <header className="app-topbar">
-          <span>Welcome, {user?.name || "User"}</span>
+          <span>
+            Welcome, {user?.name || "User"}
+            {user?.role && <em className="role-pill">{user.role}</em>}
+          </span>
           <button type="button" onClick={handleLogout}>
             Log out
           </button>
         </header>
         <Outlet />
       </section>
-    </div>
-  );
-}
-
-function DashboardPlaceholder() {
-  return (
-    <div className="empty">
-      <BarChart3 size={36} />
-      <h1>Your dashboard will appear here</h1>
-      <p>
-        Campaign performance and audience engagement are built in Weeks 5 and 6.
-      </p>
-      <Link to="/" className="btn btn-primary">
-        Back to home
-      </Link>
     </div>
   );
 }
@@ -672,15 +668,15 @@ function App() {
           <Route path="/register" element={<Register />} />
         </Route>
         <Route element={<ProtectedRoute />}>
-
-<Route path="/dashboard" element={<AppLayout />}>
-  <Route index element={<DashboardPlaceholder />} />
-  <Route path="audience" element={<AudienceManagement />} />
-  <Route path="segments" element={<SegmentManagement />} />
-  <Route path="users" element={<UserManagement />} />
-  <Route path="*" element={<DashboardPlaceholder />} />
-</Route>
-
+          <Route path="/dashboard" element={<AppLayout />}>
+            <Route index element={<Dashboard />} />
+            <Route path="audience" element={<AudienceManagement />} />
+            <Route path="segments" element={<SegmentManagement />} />
+            <Route path="campaigns" element={<CampaignManagement />} />
+            <Route path="templates" element={<TemplateLibrary />} />
+            <Route path="users" element={<UserManagement />} />
+            <Route path="*" element={<Dashboard />} />
+          </Route>
         </Route>
       </Routes>
     </BrowserRouter>
