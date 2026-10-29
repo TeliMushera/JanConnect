@@ -9,89 +9,119 @@ A full-stack platform for managing audiences, building targeted segments, and pl
 
 ## Table of Contents
 
-1. [Features (Milestone 1)](#features-milestone-1)
-2. [Tech Stack](#tech-stack)
-3. [Project Structure](#project-structure)
-4. [Database Design](#database-design)
-5. [Getting Started](#getting-started)
-6. [Environment Variables](#environment-variables)
-7. [User Roles](#user-roles)
-8. [API Overview](#api-overview)
-9. [Demo Flow](#demo-flow)
-10. [Troubleshooting](#troubleshooting)
+1. [Project Overview](#project-overview)
+2. [Milestone 1: Foundation and Campaign Management (Tasks 1–6)](#milestone-1-foundation-and-campaign-management-tasks-1-6)
+3. [Milestone 2: AI Content Workflow (Tasks 7–12)](#milestone-2-ai-content-workflow-tasks-7-12)
+4. [Tech Stack](#tech-stack)
+5. [Project Structure](#project-structure)
+6. [Database Design](#database-design)
+7. [Getting Started](#getting-started)
+8. [Environment Variables](#environment-variables)
+9. [User Roles](#user-roles)
+10. [API Overview](#api-overview)
+11. [Demo Flow](#demo-flow)
+12. [Troubleshooting](#troubleshooting)
 
 ---
 
-## Features (Milestone 1)
+## Project Overview
 
-### Task 1: Project Setup, Database Design and Landing Page
-- FastAPI project with a clean structure: `routers`, `models`, `schemas`, `services`, `core`
-- SQLAlchemy database connection, environment-based configuration, Alembic migrations
-- Core tables: users, roles, audience members, segments, campaigns, templates, messages, delivery logs, feedback
-- `GET /health` endpoint and CORS enabled for the frontend
-- React app with routing, a global theme, and a reusable layout (navbar, footer, sidebar)
-- Responsive landing page: hero, features, how-it-works steps, Login and Register buttons
-- Axios service with a base URL, tested against `/health`
+JanConnect is a full-stack platform for organizing public-awareness communication. Teams can manage users, audiences, and saved segments; plan campaigns and message templates; then draft, translate, personalize, review, and approve campaign content.
+
+> **Implementation status:** Milestones 1 and 2 (Tasks 1–12) are implemented. The platform prepares and approves content; external message delivery, scheduling execution, and delivery analytics are future work.
+
+## Milestone 1: Foundation and Campaign Management (Tasks 1–6)
+
+### Task 1: Project Setup, Database Design, and Landing Page
+- FastAPI backend organized into routers, models, schemas, services, and core configuration.
+- SQLAlchemy persistence, environment-based settings, and Alembic database migrations.
+- React application with routed public and authenticated experiences, shared navigation, and responsive landing page.
+- `GET /health` endpoint and configured frontend/backend CORS.
 
 ### Task 2: User Registration
-- `POST /auth/register` with name, email, phone, organization, password and requested role
-- Pydantic validation (email format, strong password, no duplicate email)
-- Passwords hashed with bcrypt, never stored in plain text
-- Default roles seeded: Admin, Campaign Manager, Communication Team
-- Clear responses with proper status codes (201, 400, 409)
-- Register page with validation, password-strength indicator, loading spinner, backend error display, and redirect to Login on success
+- `POST /auth/register` validates registration details and prevents duplicate accounts.
+- Passwords are hashed before storage; they are never saved as plain text.
+- Registration form provides validation and clear success/error feedback.
+- Users can request supported non-admin roles; administrative access is managed by an Admin.
 
-### Task 3: Login, JWT Authentication and Role-Based Access
-- `POST /auth/login` returns a JWT access token; `GET /auth/me` returns the current profile and role
-- Reusable dependencies to protect routes and check roles
-- Admin APIs: list users, change a user's role, activate or deactivate a user
-- 401 and 403 handling for expired or invalid tokens
-- Login page with "show password" toggle, Axios interceptor that attaches the token, and automatic logout on token expiry
-- Protected routes and a dashboard shell whose menu changes by role (only Admin sees User Management)
-- Admin-only User Management page
+### Task 3: Login, JWT Authentication, and Role-Based Access
+- `POST /auth/login` issues a JWT and `GET /auth/me` returns the authenticated user profile.
+- Reusable authentication and role-checking dependencies protect backend routes.
+- Admin APIs support listing users, changing roles, and activating or deactivating accounts.
+- Frontend attaches the token to API requests, protects dashboard routes, and handles expired authentication.
+- Admin-only User Management and role-aware dashboard navigation.
 
 ### Task 4: Audience Database Management
-- Audience member CRUD with pagination, search and filters
-- Bulk upload from CSV or Excel with row-level validation and a summary of added and failed rows
-- Duplicate prevention (same email or phone)
-- `GET /api/audience/stats` returns totals by language, city and channel
-- Audience page with data table, filters, sorting, add and edit modal, drag-and-drop CSV upload with a sample template, delete confirmation, and summary cards
+- Audience-member CRUD, pagination, search, and filtering.
+- CSV/Excel bulk import with row-level validation and an import summary.
+- Duplicate contact prevention and audience statistics by language, city, and channel.
+- Audience UI provides member management, filtering, sorting, import, and summary metrics.
 
 ### Task 5: Audience Segmentation
-- Segments store their filter rules as JSON
-- Rule engine converts rules to database queries: age range, gender, city and state, language, occupation, department, and engagement history
-- AND / OR rule combination
-- `POST /api/segments/preview` returns the member count and a sample before saving
-- `GET /api/segments/{id}/members` with pagination
-- Visual segment builder with live preview, segments list, and a members view with a language distribution chart
+- Saved segments use JSON filter rules, including demographic, location, language, occupation, department, and engagement criteria.
+- AND/OR rule composition and a preview endpoint for estimated membership before saving.
+- Paginated segment-member endpoint and UI for creating segments, previewing matches, and inspecting members.
 
-### Task 6: Campaign Workflow, Templates and Content Library
-- Campaign CRUD, status change, and clone APIs
-- Types: Awareness, Emergency Alert, Educational, Organizational Announcement
-- Statuses: Draft, In Review, Approved, Scheduled, Running, Completed, Failed
-- Emergency campaigns automatically get **High** priority; other campaigns can use Low, Normal, or High, and edits preserve their status
-- Campaign creator is taken from the signed-in user, and selected audience segments are validated
-- Template CRUD with search across names, message bodies, and tags; category filters; placeholders such as `{name}` and `{area}`; and a sample-filled live preview
-- Four-step campaign creation wizard (basic info, audience, channels and dates, review), with a "use template" option
-- Campaigns list with colour-coded status badges, search and filters
-- Template Library with category tabs, search, create and edit form, and live preview
+### Task 6: Campaign Creation, Templates, and Content Library
+- Campaign CRUD, status updates, and cloning APIs.
+- Campaign types include Awareness, Emergency Alert, Educational, and Organizational Announcement.
+- Campaign statuses include Draft, In Review, Approved, Scheduled, Running, Completed, and Failed.
+- Emergency Alert campaigns automatically receive **High** priority; other campaign priorities can be selected.
+- Campaign ownership is associated with the signed-in user, and target segments are validated.
+- Template CRUD, category filtering, and search across template content and tags.
+- Templates support placeholders such as `{name}` and `{area}`, with a sample-data preview endpoint.
+- Four-step campaign wizard covers basic information, audience, channels and dates, and review; templates can be used during campaign creation.
+- Campaign list and Template Library provide search, filters, status/category navigation, and create/edit workflows.
 
-### UI
-- Create and edit forms for campaigns, templates and segments open in a popup over a blurred background
-- A role-aware dashboard home with live counts, recent campaigns, a getting-started checklist, and an audience-by-language chart
-- Responsive layout for desktop and mobile
+## Milestone 2: AI Content Workflow (Tasks 7–12)
 
-### Milestone 2: AI Content Workflow (Tasks 7 to 12)
-- Gemini-backed (or Groq-compatible) message generation with campaign prompts, per-user rate limiting, retries, timeout, saved prompts/output, editable drafts, templates, and generation history; generated messages include `[Name]` and `[City]` placeholders, with format/length chosen from the selected delivery channel
-- SMS-aware drafting and character counters; bulk translation into Hindi, Kannada, Tamil, Telugu, Marathi, Bengali, Gujarati, Malayalam, Punjabi, and Urdu, with placeholders, dates, links, and numbers protected and repeated translations cached
-- Segment-level variants based on the segments selected for a campaign, recipient previews, placeholder substitution, and translated recipient messages
-- Tone/sentiment/readability/clarity analysis, quick rewrites, and rule-based checks for SMS length, repeated exclamation marks, and all-caps words
-- AI review plus admin-managed banned-word, mandatory-phrase, and channel-length compliance rules
-- Review submission, manager/admin approval or rejection with comments, approval audit history, and a hard block on approval when critical issues exist or content changed after review
-- Campaign Content Studio wizard: Generate → Translate → Personalize → Tone → Review → Approve, with progress navigation, campaign-linked summaries, loading/error/retry states, and a global recent-generations library that shows the latest draft per title and campaign, with edit and remove actions
-- AI review findings remain visible while editing; suggested fixes can be selected individually or applied together, and changed content must be reviewed again before submission
-- Generations can be edited or removed from the recent library without deleting linked campaign content or approval records; editing approved content creates a separate draft revision
-- Swagger documentation at `/docs`, AI health/usage at `/ai/health` and `/ai/usage`, and unit tests with mocked AI calls
+### Task 7: AI Content Generation
+- Authenticated `POST /ai/generate` accepts campaign type, topic, audience, tone, length/channel, and key points.
+- Campaign-type prompts are maintained separately from the API route.
+- Configurable LLM provider integration supports Gemini and Groq, with environment-stored credentials, request timeouts, retries, and rate limiting.
+- Generated prompts and output are persisted with user and campaign context and are available in generation history.
+- Channel-aware output supports concise SMS content, character counting, and clear reporting when SMS text is shortened.
+- Content Studio supports editing, regeneration, copying, saving drafts, and saving generated content as a template.
+
+### Task 8: Multilingual Translation
+- `POST /ai/translate` translates one message; `POST /ai/translate/bulk` translates to multiple supported Indian languages.
+- Supported languages: Hindi, Kannada, Tamil, Telugu, Marathi, Bengali, Gujarati, Malayalam, Punjabi, and Urdu.
+- Placeholders, links, dates, and numbers are protected during translation; repeated translations can use cached results.
+- Language detection is available through `POST /ai/detect-language`.
+- Translations are associated with their source content and support editing, re-translation, review, approval, and status tracking.
+- Content Studio presents source and translated messages, language selection, and translation status controls.
+
+### Task 9: Audience-Specific Personalization
+- `POST /ai/personalize` supports placeholder filling and audience-aware message personalization.
+- Segment-wise variants can be generated, edited, and saved for campaign audiences.
+- A preview endpoint renders a message for a sample recipient, including available profile details and language.
+- Content Studio provides segment variant editing, placeholder helpers, and recipient preview.
+
+### Task 10: Sentiment-Aware Tone Analysis
+- `POST /ai/analyze-tone` returns tone, sentiment, readability, clarity, and campaign-tone alignment information.
+- `POST /ai/improve-tone` provides suggestions and an improved version of the message.
+- Rule-based checks supplement analysis for channel length and common readability/tone issues.
+- Analysis results are persisted, and Content Studio supports reviewing suggestions and comparing original and improved copy.
+
+### Task 11: AI Quality Review, Compliance, and Approval
+- `POST /ai/review` returns a structured quality report with an overall score, issues, and suggested fixes.
+- Admin-managed compliance rules support banned words, required phrases, and maximum lengths by channel.
+- Review results and compliance rules are exposed through APIs and the Content Studio/Compliance Rules UI.
+- Content can be submitted for review, then approved or rejected by authorized reviewers with comments.
+- Approval is blocked when critical review issues remain or the content has changed since its review.
+- Approval actions and comments are recorded in an audit history.
+
+### Task 12: End-to-End Content Workflow
+- `POST /campaigns/{id}/content/pipeline` runs the campaign content workflow: generation, translation, personalization, tone analysis, and review.
+- Campaign content is stored by campaign, language, segment, channel, and status.
+- Content Studio provides a guided Generate → Translate → Personalize → Tone → Review → Approve workflow and campaign-linked content summaries.
+- AI health and usage endpoints are available at `/ai/health` and `/ai/usage`; interactive API documentation is available at `/docs`.
+- Backend workflow tests include mocked AI-provider calls.
+
+### Shared User Interface
+- Role-aware dashboard with audience and campaign summaries, recent activity, and interactive visualizations.
+- Responsive layouts for desktop and mobile, consistent form controls, status indicators, empty states, and loading/error feedback.
+- Campaign, audience, segment, template, and content-management pages are integrated with the backend APIs.
 
 ---
 
