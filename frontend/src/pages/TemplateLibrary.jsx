@@ -1,6 +1,28 @@
 import { useEffect, useState } from "react";
-import { X } from "lucide-react";
+import { FileText, Pencil, Plus, Search, Tag, Trash2, X } from "lucide-react";
 import { api } from "../services/api";
+import "./ManagementPages.css";
+
+function getCurrentUserId() {
+  let user;
+  try {
+    user = JSON.parse(localStorage.getItem("user") || "null");
+  } catch {
+    throw new Error("Your saved user session is invalid. Please sign in again.");
+  }
+
+  const userId = Number(user?.user_id);
+  if (!Number.isInteger(userId) || userId < 1) {
+    throw new Error("Could not identify the signed-in user. Please sign in again.");
+  }
+  return userId;
+}
+
+function renderPreview(content) {
+  return content
+    .replace(/\{name\}/gi, "Ananya")
+    .replace(/\{area\}/gi, "Bengaluru");
+}
 
 const emptyForm = {
   name: "",
@@ -9,7 +31,6 @@ const emptyForm = {
   category: "General",
   tags: "",
   language: "English",
-  created_by: "1",
 };
 
 export default function TemplateLibrary() {
@@ -37,27 +58,46 @@ export default function TemplateLibrary() {
   }
 
   useEffect(() => {
-    loadTemplates();
+    let active = true;
+    async function fetchTemplates() {
+      try {
+        const response = await api.get("/api/templates/", {
+          params: {
+            search: search || undefined,
+            category: categoryFilter || undefined,
+          },
+        });
+        if (active) setTemplates(response.data);
+      } catch (error) {
+        if (active) setMessage(error.response?.data?.detail || error.message);
+      }
+    }
+    fetchTemplates();
+    return () => {
+      active = false;
+    };
   }, [search, categoryFilter]);
 
   function updateField(event) {
-    setForm({ ...form, [event.target.name]: event.target.value });
+    const { name, value } = event.target;
+    setForm((current) => ({ ...current, [name]: value }));
+    if (name === "content") setPreview(renderPreview(value));
   }
 
   async function saveTemplate(event) {
     event.preventDefault();
     setMessage("");
 
-    const payload = {
-      ...form,
-      tags: form.tags
-        .split(",")
-        .map((tag) => tag.trim())
-        .filter(Boolean),
-      created_by: Number(form.created_by),
-    };
-
     try {
+      const payload = {
+        ...form,
+        tags: form.tags
+          .split(",")
+          .map((tag) => tag.trim())
+          .filter(Boolean),
+        ...(!editingId && { created_by: getCurrentUserId() }),
+      };
+
       if (editingId) {
         await api.put(`/api/templates/${editingId}`, payload);
         setMessage("Template updated successfully.");
@@ -97,7 +137,6 @@ export default function TemplateLibrary() {
       category: template.category,
       tags: (template.tags || []).join(", "),
       language: template.language,
-      created_by: String(template.created_by),
     });
     setPreview("");
     setShowForm(true);
@@ -110,12 +149,12 @@ export default function TemplateLibrary() {
     setShowForm(false);
   }
 
-function createPreview() {
-  setPreview(form.content);
-}
+  function createPreview() {
+    setPreview(renderPreview(form.content));
+  }
 
   return (
-    <main className="task-page">
+    <main className="task-page template-page">
       <header className="page-heading">
         <div>
           <p className="eyebrow">CONTENT MANAGEMENT</p>
@@ -134,7 +173,7 @@ function createPreview() {
             setShowForm(true);
           }}
         >
-          + New Template
+          <Plus size={17} /> New template
         </button>
       </header>
 
@@ -234,18 +273,6 @@ function createPreview() {
             />
           </label>
 
-          <label>
-            Existing user ID
-            <input
-              name="created_by"
-              type="number"
-              min="1"
-              value={form.created_by}
-              onChange={updateField}
-              required
-            />
-          </label>
-
           <div className="task-actions">
             <button
               type="button"
@@ -278,15 +305,17 @@ function createPreview() {
       )}
 
       <section className="task-card">
-        <div className="section-heading template-toolbar">
-          <h2>Saved templates</h2>
-          <input
+        <div className="template-library-heading">
+          <div>
+            <span className="eyebrow">Reusable content</span>
+            <h2>Saved templates <span className="template-count">{templates.length}</span></h2>
+          </div>
+          <label className="template-search"><Search size={17} /><input
             aria-label="Search templates"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search templates..."
-          />
-
+            placeholder="Search by title, message, or tag"
+          /></label>
           <div className="category-tabs">
             {[
               "All",
@@ -300,11 +329,7 @@ function createPreview() {
               <button
                 key={category}
                 type="button"
-                className={
-                  (category === "All" ? "" : category) === categoryFilter
-                    ? "button-primary"
-                    : "button-secondary"
-                }
+                className={`category-filter ${(category === "All" ? "" : category) === categoryFilter ? "is-active" : ""}`}
                 onClick={() =>
                   setCategoryFilter(category === "All" ? "" : category)
                 }
@@ -315,38 +340,43 @@ function createPreview() {
           </div>
         </div>
 
-        <div className="template-list">
+        <div className="template-list template-card-grid">
           {templates.map((template) => (
-            <article className="template-item" key={template.id}>
-              <div>
-                <h3>{template.name}</h3>
-                <p>
-                  {template.category} · {template.language}
-                </p>
-                <p>{template.content}</p>
-                <p className="helper-text">
-                  {(template.tags || []).map((tag) => `#${tag}`).join(" ")}
-                </p>
+            <article className="template-item library-template-card" key={template.id}>
+              <div className="library-template-content">
+                <div className="library-template-meta">
+                  <span className="template-category-pill">{template.category}</span>
+                  <span>{template.language}</span>
+                </div>
+                <h3><FileText size={18} />{template.name}</h3>
+                <p className="template-type">{template.template_type}</p>
+                <p className="template-message-preview">{template.content}</p>
+                {(template.tags || []).length > 0 && (
+                  <div className="template-tags">
+                    {(template.tags || []).map((tag) => <span key={tag}><Tag size={12} />{tag}</span>)}
+                  </div>
+                )}
               </div>
-
-              <div className="task-actions">
+              <div className="task-actions library-template-actions">
                 <button
                   className="button-secondary"
                   onClick={() => editTemplate(template)}
                 >
+                  <Pencil size={15} />
                   Edit
                 </button>
                 <button
                   className="button-danger"
                   onClick={() => deleteTemplate(template.id)}
                 >
+                  <Trash2 size={15} />
                   Delete
                 </button>
               </div>
             </article>
           ))}
 
-          {templates.length === 0 && <p>No templates found.</p>}
+          {templates.length === 0 && <div className="template-empty"><FileText size={26} /><strong>No templates found</strong><span>Try another search or create a reusable message template.</span></div>}
         </div>
       </section>
     </main>

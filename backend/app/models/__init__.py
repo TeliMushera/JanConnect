@@ -9,3 +9,13 @@ from app.models.message import Message
 from app.models.delivery_log import DeliveryLog
 from app.models.feedback import Feedback
 from app.models.message_engagement import MessageEngagement
+from app.models.ai_content import (
+    ApprovalAudit,
+    CampaignContent,
+    ComplianceRule,
+    ContentReview,
+    ContentTranslation,
+    ContentVariant,
+    GeneratedContent,
+    ToneAnalysis,
+)

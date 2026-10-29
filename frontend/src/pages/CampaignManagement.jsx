@@ -1,6 +1,23 @@
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
+import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../services/api";
+import "./ManagementPages.css";
+
+function getCurrentUserId() {
+  let user;
+  try {
+    user = JSON.parse(localStorage.getItem("user") || "null");
+  } catch {
+    throw new Error("Your saved user session is invalid. Please sign in again.");
+  }
+
+  const userId = Number(user?.user_id);
+  if (!Number.isInteger(userId) || userId < 1) {
+    throw new Error("Could not identify the signed-in user. Please sign in again.");
+  }
+  return userId;
+}
 
 const initialForm = {
   title: "",
@@ -10,9 +27,9 @@ const initialForm = {
   target_segments: [],
   channels: ["Email"],
   priority: "Normal",
-  created_by: "1",
   start_date: "",
   end_date: "",
+  status: "Draft",
 };
 
 function getErrorMessage(error) {
@@ -49,7 +66,24 @@ const statuses = [
   "Failed",
 ];
 
+function formatCampaignDate(value) {
+  if (!value) return "Not set";
+
+  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  const date = dateOnly
+    ? new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]))
+    : new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+
+  const includesTime = !dateOnly && /T\d{2}:\d{2}/.test(value);
+  const options = includesTime
+    ? { dateStyle: "medium", timeStyle: "short" }
+    : { dateStyle: "medium" };
+  return new Intl.DateTimeFormat(undefined, options).format(date);
+}
+
 export default function CampaignManagement() {
+  const [searchParams] = useSearchParams();
   const [campaigns, setCampaigns] = useState([]);
   const [templates, setTemplates] = useState([]);
   const [selectedTemplateId, setSelectedTemplateId] = useState("");
@@ -61,7 +95,10 @@ export default function CampaignManagement() {
   const [step, setStep] = useState(1);
   const [editingId, setEditingId] = useState(null);
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState(() => {
+    const requestedStatus = searchParams.get("status") || "";
+    return statuses.includes(requestedStatus) ? requestedStatus : "";
+  });
   const [message, setMessage] = useState("");
   const [showForm, setShowForm] = useState(false);
 
@@ -79,11 +116,9 @@ export default function CampaignManagement() {
   async function loadSegments() {
     setSegmentsLoading(true);
     setSegmentsError("");
-
     try {
       const response = await api.get("/api/segments/");
       const data = response.data;
-
       const segmentList = Array.isArray(data)
         ? data
         : Array.isArray(data?.items)
@@ -91,11 +126,9 @@ export default function CampaignManagement() {
           : Array.isArray(data?.segments)
             ? data.segments
             : null;
-
       if (!segmentList) {
         throw new Error("The segments API returned an unexpected response.");
       }
-
       setSegments(segmentList);
     } catch (error) {
       setSegments([]);
@@ -109,24 +142,66 @@ export default function CampaignManagement() {
     }
   }
 
-  async function loadTemplates() {
-    try {
-      const response = await api.get("/api/templates/");
-      const data = response.data;
-
-      setTemplates(Array.isArray(data) ? data : []);
-    } catch (error) {
-      setMessage(getErrorMessage(error));
-    }
-  }
-
   useEffect(() => {
-    loadCampaigns();
+    let active = true;
+    async function fetchCampaigns() {
+      try {
+        const response = await api.get("/api/campaigns/", {
+          params: { search, status: statusFilter || undefined },
+        });
+        if (active) setCampaigns(response.data);
+      } catch (error) {
+        if (active) setMessage(getErrorMessage(error));
+      }
+    }
+    fetchCampaigns();
+    return () => {
+      active = false;
+    };
   }, [search, statusFilter]);
 
   useEffect(() => {
-    loadSegments();
-    loadTemplates();
+    let active = true;
+    async function fetchSegmentsAndTemplates() {
+      const [segmentResult, templateResult] = await Promise.allSettled([
+        api.get("/api/segments/"),
+        api.get("/api/templates/"),
+      ]);
+      if (!active) return;
+      if (segmentResult.status === "fulfilled") {
+        const segmentData = segmentResult.value.data;
+        const segmentList = Array.isArray(segmentData)
+          ? segmentData
+          : Array.isArray(segmentData?.items)
+            ? segmentData.items
+            : Array.isArray(segmentData?.segments)
+              ? segmentData.segments
+              : null;
+        if (!segmentList) {
+          setSegments([]);
+          setSegmentsError("The segments API returned an unexpected response.");
+        } else {
+          setSegments(segmentList);
+        }
+      } else {
+        setSegments([]);
+        setSegmentsError(
+          segmentResult.reason.response?.data?.detail ||
+            segmentResult.reason.message ||
+            "Unable to load audience segments.",
+        );
+      }
+      setSegmentsLoading(false);
+      if (templateResult.status === "fulfilled") {
+        setTemplates(Array.isArray(templateResult.value.data) ? templateResult.value.data : []);
+      } else {
+        setMessage(getErrorMessage(templateResult.reason));
+      }
+    }
+    fetchSegmentsAndTemplates();
+    return () => {
+      active = false;
+    };
   }, []);
 
   function updateField(event) {
@@ -166,7 +241,11 @@ export default function CampaignManagement() {
     //   content.replaceAll("{name}", "Ananya").replaceAll("{area}", "Bengaluru"),
     // );
 
-    setTemplatePreview(content);
+    setTemplatePreview(
+      content
+        .replace(/\{name\}/gi, "Ananya")
+        .replace(/\{area\}/gi, "Bengaluru"),
+    );
   }
 
   function toggleItem(field, value) {
@@ -191,20 +270,20 @@ export default function CampaignManagement() {
     event.preventDefault();
     setMessage("");
 
-    const payload = {
-      ...form,
-      created_by: Number(form.created_by),
-      target_segments: form.target_segments.map(Number),
-      start_date: form.start_date
-        ? new Date(form.start_date).toISOString()
-        : null,
-      end_date: form.end_date ? new Date(form.end_date).toISOString() : null,
-      status: "Draft",
-      priority:
-        form.campaign_type === "Emergency Alert" ? "High" : form.priority,
-    };
-
     try {
+      const payload = {
+        ...form,
+        ...(!editingId && { created_by: getCurrentUserId() }),
+        target_segments: form.target_segments.map(Number),
+        start_date: form.start_date
+          ? new Date(form.start_date).toISOString()
+          : null,
+        end_date: form.end_date ? new Date(form.end_date).toISOString() : null,
+        status: editingId ? form.status : "Draft",
+        priority:
+          form.campaign_type === "Emergency Alert" ? "High" : form.priority,
+      };
+
       if (editingId) {
         await api.put(`/api/campaigns/${editingId}`, payload);
         setMessage("Campaign updated successfully.");
@@ -235,9 +314,9 @@ export default function CampaignManagement() {
       target_segments: campaign.target_segments || [],
       channels: campaign.channels || [],
       priority: campaign.priority,
-      created_by: String(campaign.created_by),
       start_date: campaign.start_date ? campaign.start_date.slice(0, 16) : "",
       end_date: campaign.end_date ? campaign.end_date.slice(0, 16) : "",
+      status: campaign.status || "Draft",
     });
     setStep(1);
     setShowForm(true);
@@ -290,7 +369,7 @@ export default function CampaignManagement() {
   }
 
   return (
-    <main className="task-page">
+    <main className="task-page campaign-page">
       <header className="page-heading">
         <div>
           <p className="eyebrow">CAMPAIGN PLANNING</p>
@@ -421,17 +500,6 @@ export default function CampaignManagement() {
                 />
               </label>
 
-              <label>
-                Created by — existing user ID
-                <input
-                  name="created_by"
-                  type="number"
-                  min="1"
-                  value={form.created_by}
-                  onChange={updateField}
-                  required
-                />
-              </label>
             </>
           )}
           {step === 2 && (
@@ -577,6 +645,11 @@ export default function CampaignManagement() {
                   <option>Normal</option>
                   <option>High</option>
                 </select>
+                {form.campaign_type === "Emergency Alert" && (
+                  <p className="helper-text">
+                    Emergency Alert campaigns always use High priority.
+                  </p>
+                )}
               </label>
             </>
           )}
@@ -679,23 +752,45 @@ export default function CampaignManagement() {
           </select>
         </div>
 
-        <div className="template-list">
+        <div className="template-list campaign-card-grid">
           {campaigns.map((campaign) => (
-            <article className="template-item" key={campaign.id}>
-              <div>
+            <article className="template-item campaign-card" key={campaign.id}>
+              <div className="campaign-card-main">
+                <div className="campaign-card-topline">
+                  <span className={`campaign-type-pill type-${campaign.campaign_type?.toLowerCase().replaceAll(" ", "-")}`}>{campaign.campaign_type}</span>
+                  <span className={`status-badge status-${campaign.status.toLowerCase().replaceAll(" ", "-")}`}>{campaign.status}</span>
+                </div>
                 <h3>{campaign.title}</h3>
-                <p>
-                  {campaign.campaign_type} · Priority: {campaign.priority}
-                </p>
-                <p>{campaign.description}</p>
-                <span
-                  className={`status-badge status-${campaign.status.toLowerCase().replaceAll(" ", "-")}`}
-                >
-                  {campaign.status}
-                </span>
+                <p className="campaign-description">{campaign.description || "No campaign description has been added yet."}</p>
+                <div className="campaign-detail-grid">
+                  <div className="campaign-detail-priority">
+                    <span>Priority</span>
+                    <strong className={`priority-value priority-${campaign.priority?.toLowerCase() || "normal"}`}>
+                      {campaign.priority}
+                    </strong>
+                  </div>
+                  <div className="campaign-detail-schedule">
+                    <span>Schedule</span>
+                    <strong>
+                      {campaign.start_date || campaign.end_date
+                        ? `${formatCampaignDate(campaign.start_date)} – ${formatCampaignDate(campaign.end_date)}`
+                        : "Dates not set"}
+                    </strong>
+                  </div>
+                </div>
+                <div className="campaign-channel-list" aria-label="Delivery channels">
+                  {(campaign.channels || []).length
+                    ? campaign.channels.map((channel) => <span className={`channel-badge channel-${channel.toLowerCase()}`} key={channel}>{channel}</span>)
+                    : <span className="campaign-no-channels">No channels selected</span>}
+                </div>
               </div>
-
-              <div className="task-actions">
+              <div className="task-actions campaign-card-actions">
+                <Link
+                  className="button-primary"
+                  to={`/dashboard/content-studio?campaign_id=${campaign.id}`}
+                >
+                  Build content <span aria-hidden="true">→</span>
+                </Link>
                 <button
                   className="button-secondary"
                   onClick={() => editCampaign(campaign)}

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   Search,
   Plus,
@@ -50,6 +51,7 @@ const EMPTY_FORM = {
 };
 
 function AudienceManagement() {
+  const [searchParams] = useSearchParams();
   const [members, setMembers] = useState([]);
   const [stats, setStats] = useState({
     total_members: 0,
@@ -63,7 +65,7 @@ function AudienceManagement() {
   const [notice, setNotice] = useState("");
 
   const [search, setSearch] = useState("");
-  const [language, setLanguage] = useState("");
+  const [language, setLanguage] = useState(() => searchParams.get("language") || "");
   const [city, setCity] = useState("");
   const [occupation, setOccupation] = useState("");
   const [sortBy, setSortBy] = useState("created_at");
@@ -141,8 +143,11 @@ function AudienceManagement() {
   }
 
   useEffect(() => {
-    loadMembers();
-    loadStats();
+    const timer = window.setTimeout(() => {
+      loadMembers();
+      loadStats();
+    }, 0);
+    return () => window.clearTimeout(timer);
     // Load again when the search, filters, sorting or page changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, pageSize, search, language, city, occupation, sortBy, sortOrder]);

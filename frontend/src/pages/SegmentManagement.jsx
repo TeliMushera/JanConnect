@@ -97,7 +97,10 @@ export default function SegmentManagement() {
   }
 
   useEffect(() => {
-    loadSegments();
+    const timer = window.setTimeout(() => {
+      loadSegments();
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
 

@@ -1,6 +1,7 @@
 import re
 
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import cast, or_, Text
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -33,9 +34,13 @@ def list_templates(
     query = db.query(Template)
 
     if search:
+        search_pattern = f"%{search.strip()}%"
         query = query.filter(
-            Template.name.ilike(f"%{search}%")
-            | Template.content.ilike(f"%{search}%")
+            or_(
+                Template.name.ilike(search_pattern),
+                Template.content.ilike(search_pattern),
+                cast(Template.tags, Text).ilike(search_pattern),
+            )
         )
     if category:
         query = query.filter(Template.category == category)
@@ -93,8 +98,14 @@ def preview_template(
 
     content = template.content
 
-    for key, value in sample_data.items():
-        content = content.replace("{" + key + "}", str(value))
+    sample_values = {str(key).casefold(): value for key, value in sample_data.items()}
+    content = re.sub(
+        r"\{(\w+)\}",
+        lambda match: str(
+            sample_values.get(match.group(1).casefold(), match.group(0))
+        ),
+        content,
+    )
 
     placeholders = re.findall(r"\{(\w+)\}", content)
 

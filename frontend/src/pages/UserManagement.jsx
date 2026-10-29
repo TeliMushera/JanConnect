@@ -48,7 +48,10 @@ function UserManagement() {
   };
 
   useEffect(() => {
-    fetchUsers();
+    const timer = window.setTimeout(() => {
+      fetchUsers();
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   const filteredUsers = useMemo(() => {

@@ -98,8 +98,31 @@ def update_campaign(
 
     updates = data.model_dump(exclude_unset=True)
 
+    start_date = updates.get("start_date", campaign.start_date)
+    end_date = updates.get("end_date", campaign.end_date)
+    if start_date and end_date and start_date.replace(tzinfo=None) > end_date.replace(tzinfo=None):
+        raise HTTPException(
+            status_code=422,
+            detail="End date must be on or after the start date.",
+        )
+
     if (updates.get("campaign_type") or "").strip().lower() == "emergency alert":
         updates["priority"] = "High"
+
+    segment_ids = updates.get("target_segments")
+    if segment_ids is not None:
+        existing_segment_ids = {
+            segment_id
+            for (segment_id,) in db.query(Segment.id)
+            .filter(Segment.id.in_(segment_ids))
+            .all()
+        }
+        invalid_segment_ids = set(segment_ids) - existing_segment_ids
+        if invalid_segment_ids:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Invalid segment IDs: {sorted(invalid_segment_ids)}",
+            )
 
     for field, value in updates.items():
         setattr(campaign, field, value)
@@ -150,7 +173,11 @@ def clone_campaign(campaign_id: int, db: Session = Depends(get_db)):
         objective=original.objective,
         target_segments=original.target_segments or [],
         channels=original.channels or [],
-        priority=original.priority,
+        priority=(
+            "High"
+            if original.campaign_type.strip().lower() == "emergency alert"
+            else original.priority
+        ),
         created_by=original.created_by,
         start_date=original.start_date,
         end_date=original.end_date,

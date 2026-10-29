@@ -6,7 +6,7 @@ class TemplateCreate(BaseModel):
     template_type: str = "Awareness"
     content: str = Field(min_length=1)
     category: str = "General"
-    tags: list[str] = []
+    tags: list[str] = Field(default_factory=list)
     language: str = "English"
     created_by: int
 

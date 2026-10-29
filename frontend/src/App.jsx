@@ -6,6 +6,7 @@ import SegmentManagement from "./pages/SegmentManagement";
 import CampaignManagement from "./pages/CampaignManagement";
 import TemplateLibrary from "./pages/TemplateLibrary";
 import Dashboard from "./pages/Dashboard";
+import ContentStudio, { ComplianceRules } from "./pages/ContentStudio";
 
 import { useEffect, useState } from "react";
 import {
@@ -296,6 +297,7 @@ const SIDE_ITEMS = [
   { to: "/dashboard/audience", label: "Audience", icon: Users },
   { to: "/dashboard/segments", label: "Segments", icon: Users },
   { to: "/dashboard/campaigns", label: "Campaigns", icon: Send },
+  { to: "/dashboard/content-studio", label: "Content Studio", icon: Sparkles },
   {
     to: "/dashboard/templates",
     label: "Template Library",
@@ -306,6 +308,12 @@ const SIDE_ITEMS = [
     to: "/dashboard/users",
     label: "User Management",
     icon: Users,
+    adminOnly: true,
+  },
+  {
+    to: "/dashboard/compliance-rules",
+    label: "Compliance Rules",
+    icon: Check,
     adminOnly: true,
   },
 ];
@@ -673,6 +681,8 @@ function App() {
             <Route path="audience" element={<AudienceManagement />} />
             <Route path="segments" element={<SegmentManagement />} />
             <Route path="campaigns" element={<CampaignManagement />} />
+            <Route path="content-studio" element={<ContentStudio />} />
+            <Route path="compliance-rules" element={<ComplianceRules />} />
             <Route path="templates" element={<TemplateLibrary />} />
             <Route path="users" element={<UserManagement />} />
             <Route path="*" element={<Dashboard />} />

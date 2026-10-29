@@ -2,8 +2,8 @@
 
 A full-stack platform for managing audiences, building targeted segments, and planning public-awareness campaigns with reusable message templates.
 
-> **Status: Milestone 1 complete (Tasks 1 to 6).**
-> Milestone 2 (AI content and translation) and Milestone 3 (distribution and analytics) are not part of this version.
+> **Status: Milestones 1 and 2 complete (Tasks 1 to 12).**
+> Milestone 2 adds AI drafting, translation, personalization, tone and quality review, compliance, and content approval. Delivery and analytics remain future work.
 
 ---
 
@@ -69,8 +69,9 @@ A full-stack platform for managing audiences, building targeted segments, and pl
 - Campaign CRUD, status change, and clone APIs
 - Types: Awareness, Emergency Alert, Educational, Organizational Announcement
 - Statuses: Draft, In Review, Approved, Scheduled, Running, Completed, Failed
-- Emergency campaigns automatically get **High** priority
-- Template CRUD with search and category filter, placeholders such as `{name}` and `{area}`, and a placeholder-filled preview
+- Emergency campaigns automatically get **High** priority; other campaigns can use Low, Normal, or High, and edits preserve their status
+- Campaign creator is taken from the signed-in user, and selected audience segments are validated
+- Template CRUD with search across names, message bodies, and tags; category filters; placeholders such as `{name}` and `{area}`; and a sample-filled live preview
 - Four-step campaign creation wizard (basic info, audience, channels and dates, review), with a "use template" option
 - Campaigns list with colour-coded status badges, search and filters
 - Template Library with category tabs, search, create and edit form, and live preview
@@ -79,6 +80,18 @@ A full-stack platform for managing audiences, building targeted segments, and pl
 - Create and edit forms for campaigns, templates and segments open in a popup over a blurred background
 - A role-aware dashboard home with live counts, recent campaigns, a getting-started checklist, and an audience-by-language chart
 - Responsive layout for desktop and mobile
+
+### Milestone 2: AI Content Workflow (Tasks 7 to 12)
+- Gemini-backed (or Groq-compatible) message generation with campaign prompts, per-user rate limiting, retries, timeout, saved prompts/output, editable drafts, templates, and generation history; generated messages include `[Name]` and `[City]` placeholders, with format/length chosen from the selected delivery channel
+- SMS-aware drafting and character counters; bulk translation into Hindi, Kannada, Tamil, Telugu, Marathi, Bengali, Gujarati, Malayalam, Punjabi, and Urdu, with placeholders, dates, links, and numbers protected and repeated translations cached
+- Segment-level variants based on the segments selected for a campaign, recipient previews, placeholder substitution, and translated recipient messages
+- Tone/sentiment/readability/clarity analysis, quick rewrites, and rule-based checks for SMS length, repeated exclamation marks, and all-caps words
+- AI review plus admin-managed banned-word, mandatory-phrase, and channel-length compliance rules
+- Review submission, manager/admin approval or rejection with comments, approval audit history, and a hard block on approval when critical issues exist or content changed after review
+- Campaign Content Studio wizard: Generate → Translate → Personalize → Tone → Review → Approve, with progress navigation, campaign-linked summaries, loading/error/retry states, and a global recent-generations library that shows the latest draft per title and campaign, with edit and remove actions
+- AI review findings remain visible while editing; suggested fixes can be selected individually or applied together, and changed content must be reviewed again before submission
+- Generations can be edited or removed from the recent library without deleting linked campaign content or approval records; editing approved content creates a separate draft revision
+- Swagger documentation at `/docs`, AI health/usage at `/ai/health` and `/ai/usage`, and unit tests with mocked AI calls
 
 ---
 
@@ -101,10 +114,10 @@ MassCommPlatform/
 ├── backend/
 │   ├── app/
 │   │   ├── core/          # config, security (JWT, hashing)
-│   │   ├── models/        # SQLAlchemy models
+│   │   ├── models/        # SQLAlchemy models, including AI content workflow
 │   │   ├── schemas/       # Pydantic schemas
-│   │   ├── routers/       # auth, admin, audience, segments, campaigns, templates
-│   │   ├── services/      # segment rule engine
+│   │   ├── routers/       # auth, admin, audience, campaigns, AI, and more
+│   │   ├── services/      # segment rules, AI client, prompts, and rate limiting
 │   │   ├── database.py    # engine and session
 │   │   └── main.py        # FastAPI app, CORS, /health
 │   ├── alembic/           # database migrations
@@ -113,7 +126,7 @@ MassCommPlatform/
 ├── frontend/
 │   ├── src/
 │   │   ├── pages/         # Login, Register, Dashboard, Audience, Segments,
-│   │   │                  # Campaigns, Templates, User Management
+│   │   │                  # Campaigns, Templates, Content Studio, User Management
 │   │   ├── services/api.js
 │   │   ├── App.jsx        # routing and layouts
 │   │   └── App.css        # global theme and styles
@@ -140,6 +153,14 @@ Main tables:
 | `delivery_logs` | Prepared for later milestones |
 | `message_engagement` | Prepared for later milestones |
 | `feedback` | Prepared for later milestones |
+| `generated_contents` | AI prompt/output history, ownership, and review status |
+| `content_translations` | Cached translations and human review status |
+| `content_variants` | Campaign segment-wise variants |
+| `tone_analyses` | Tone, sentiment, clarity, readability, and suggestions |
+| `compliance_rules` | Admin-managed review rules |
+| `content_reviews` | AI review scores/issues for a specific text revision |
+| `approval_audits` | Submission, approval, and rejection actions/comments |
+| `campaign_contents` | Campaign content by language, segment, channel, and status |
 
 Schema changes are tracked with Alembic migrations in `backend/alembic/versions/`.
 
@@ -213,6 +234,15 @@ Create `backend/.env`:
 ```env
 DATABASE_URL=postgresql+psycopg://<user>:<password>@localhost:5432/mass_communication_db
 SECRET_KEY=<a-long-random-string>
+GEMINI_API_KEY=<your-gemini-api-key>
+# Optional alternative:
+# AI_PROVIDER=groq
+# GROQ_API_KEY=<your-groq-api-key>
+# GEMINI_MODEL=gemini-3.1-flash-lite
+# AI_REQUEST_TIMEOUT_SECONDS=30
+# AI_MAX_RETRIES=1
+# AI_RATE_LIMIT_PER_MINUTE=20
+# ACCESS_TOKEN_EXPIRE_MINUTES=720
 ```
 
 Optional frontend variable (`frontend/.env`):
@@ -221,7 +251,7 @@ Optional frontend variable (`frontend/.env`):
 VITE_API_URL=http://127.0.0.1:8000
 ```
 
-`GEMINI_API_KEY` and `GROQ_API_KEY` appear in the settings file for Milestone 2 and are not used in this version.
+Choose one supported provider and store its key only in `backend/.env`. Gemini is the default; if Gemini is not configured and a Groq key is present, the service uses Groq. Set `AI_PROVIDER=groq` to select Groq explicitly. AI requests are protected by JWT authentication, and provider errors return a retryable API error.
 
 **Never commit `.env` files.** They are listed in `.gitignore`.
 
@@ -231,9 +261,9 @@ VITE_API_URL=http://127.0.0.1:8000
 
 | Role | Access |
 |------|--------|
-| **Admin** | Everything, plus User Management (change roles, activate or deactivate users) |
-| **Campaign Manager** | Audience, segments, campaigns, templates |
-| **Communication Team** | Audience, segments, campaigns, templates |
+| **Admin** | Everything, including User Management and compliance-rule administration |
+| **Campaign Manager** | Audience, segments, campaigns, content review, and approval |
+| **Communication Team** | Audience, segments, campaigns, and content drafting |
 
 Admin accounts cannot be created through public registration. Users register as Campaign Manager or Communication Team, and an Admin can change roles later in User Management.
 
@@ -252,6 +282,13 @@ Full interactive documentation is available at `/docs` (Swagger).
 | Segments | `POST/GET /api/segments/`, `POST /api/segments/preview`, `GET/PUT/DELETE /api/segments/{id}`, `GET /api/segments/{id}/members` |
 | Campaigns | `POST/GET /api/campaigns/`, `GET/PUT/DELETE /api/campaigns/{id}`, `PATCH /api/campaigns/{id}/status`, `POST /api/campaigns/{id}/clone` |
 | Templates | `POST/GET /api/templates/`, `GET/PUT/DELETE /api/templates/{id}`, `POST /api/templates/{id}/preview` |
+| AI generation | `POST /ai/generate`, `GET /ai/history`, `PATCH /ai/history/{id}` (edit title), `DELETE /ai/history/{id}` (remove from history) |
+| Translation | `POST /ai/translate`, `POST /ai/translate/bulk`, `POST /ai/detect-language` |
+| Personalization | `POST /ai/personalize`, `POST /ai/personalize/variants`, `POST /ai/personalize/preview` |
+| Tone and review | `POST /ai/analyze-tone`, `POST /ai/improve-tone`, `POST /ai/review` |
+| Compliance and approval | `/ai/compliance-rules`, `/ai/content/{id}/submit`, `/approve`, `/reject`, `/history` |
+| Campaign content pipeline | `POST /campaigns/{id}/content/pipeline`, `GET /campaigns/{id}/content` |
+| AI usage | `GET /ai/health`, `GET /ai/usage` |
 
 ---
 
@@ -263,7 +300,17 @@ Full interactive documentation is available at `/docs` (Swagger).
 4. Go to **Segments**: click **New segment**, add rules (for example language = Tamil, age above 40, city = Chennai), preview the count, and save.
 5. Go to **Templates**: click **New Template** and save a message such as `Hello {name}, a health camp is happening in {area}.`
 6. Go to **Campaigns**: click **New Campaign**, choose the template in step 1, pick the segment in step 2, choose channels and dates in step 3, and **Save as Draft** in step 4.
-7. Back on the **Dashboard**, see the counts, recent campaigns and language chart update.
+7. Open the campaign and select **Build content**. Use the Content Studio wizard to generate a message, translate it, create segment variants, analyze tone, and review it.
+8. Edit and review each language/segment message, submit it for approval, then have a Campaign Manager or Admin approve it. Critical compliance issues prevent approval.
+9. Back on the **Dashboard**, see the counts, recent campaigns and language chart update.
+
+### Backend unit tests
+
+From the `backend` folder, run:
+
+```bash
+.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
 
 ---
 
@@ -275,6 +322,7 @@ Full interactive documentation is available at `/docs` (Swagger).
 | Backend cannot connect to the database | Check that PostgreSQL is running and `DATABASE_URL` in `.env` is correct. |
 | Tables are missing | Run `alembic upgrade head` from the `backend` folder. |
 | Frontend shows "Could not reach the server" | Start the backend on port 8000 and confirm `/health` responds. |
+| AI endpoint returns "AI is not configured" | Add `GEMINI_API_KEY` or `GROQ_API_KEY` to `backend/.env`, then restart FastAPI. |
 | CORS error in the browser | Run the frontend on port 5173, or change the allowed origin in `main.py`. |
 | bcrypt or passlib error on register or login | Install a compatible version: `pip install "bcrypt==4.0.1"`. |
 
@@ -282,5 +330,5 @@ Full interactive documentation is available at `/docs` (Swagger).
 
 ## Roadmap
 
-- **Milestone 2:** AI content generation, multilingual translation, personalization, tone analysis, quality review
+- **Milestone 2:** Complete (Tasks 7 to 12): AI content generation, translation, personalization, tone analysis, quality review, compliance, and approval
 - **Milestone 3:** Email, SMS, WhatsApp and push delivery, scheduling, engagement tracking, analytics dashboards

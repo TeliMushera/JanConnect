@@ -9,6 +9,8 @@ from app.routers.admin import router as admin_router
 from app.routers.segments import router as segments_router
 from app.routers.campaigns import router as campaigns_router
 from app.routers.templates import router as templates_router
+from app.routers.ai import router as ai_router
+from app.routers.ai import pipeline_router as campaign_pipeline_router
 
 
 app = FastAPI(
@@ -40,6 +42,10 @@ app.include_router(segments_router)
 app.include_router(campaigns_router)
 
 app.include_router(templates_router)
+
+app.include_router(ai_router)
+
+app.include_router(campaign_pipeline_router)
 
 @app.get("/")
 def home():
