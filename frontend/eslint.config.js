@@ -18,4 +18,14 @@ export default defineConfig([
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
   },
+  {
+    files: ['public/firebase-messaging-sw.js'],
+    languageOptions: {
+      globals: {
+        ...globals.browser,
+        importScripts: 'readonly',
+        firebase: 'readonly',
+      },
+    },
+  },
 ])

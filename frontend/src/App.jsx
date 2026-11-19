@@ -1,14 +1,4 @@
-import Register from "./pages/Register";
-import Login from "./pages/Login";
-import UserManagement from "./pages/UserManagement";
-import AudienceManagement from "./pages/AudienceManagement";
-import SegmentManagement from "./pages/SegmentManagement";
-import CampaignManagement from "./pages/CampaignManagement";
-import TemplateLibrary from "./pages/TemplateLibrary";
-import Dashboard from "./pages/Dashboard";
-import ContentStudio, { ComplianceRules } from "./pages/ContentStudio";
-
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import {
   BrowserRouter,
   Routes,
@@ -27,6 +17,8 @@ import {
   Sparkles,
   Radio,
   BarChart3,
+  Activity,
+  CalendarClock,
   Menu,
   X,
   ArrowRight,
@@ -40,6 +32,29 @@ import {
   Check,
 } from "lucide-react";
 import "./App.css";
+
+const Register = lazy(() => import("./pages/Register"));
+const Login = lazy(() => import("./pages/Login"));
+const UserManagement = lazy(() => import("./pages/UserManagement"));
+const AudienceManagement = lazy(() => import("./pages/AudienceManagement"));
+const SegmentManagement = lazy(() => import("./pages/SegmentManagement"));
+const CampaignManagement = lazy(() => import("./pages/CampaignManagement"));
+const TemplateLibrary = lazy(() => import("./pages/TemplateLibrary"));
+const Dashboard = lazy(() => import("./pages/Dashboard"));
+const ContentStudio = lazy(() => import("./pages/ContentStudio"));
+const ComplianceRules = lazy(() =>
+  import("./pages/ContentStudio").then((module) => ({
+    default: module.ComplianceRules,
+  })),
+);
+const ChannelSettings = lazy(() => import("./pages/ChannelSettings"));
+const CampaignLaunch = lazy(() => import("./pages/CampaignLaunch"));
+const AnalyticsDashboard = lazy(() => import("./pages/AnalyticsDashboard"));
+const DeliveryTracking = lazy(() => import("./pages/DeliveryTracking"));
+const ScheduledCampaigns = lazy(() => import("./pages/ScheduledCampaigns"));
+const FeedbackMonitoring = lazy(() => import("./pages/FeedbackMonitoring"));
+const PublicFeedback = lazy(() => import("./pages/PublicFeedback"));
+const Announcements = lazy(() => import("./pages/Announcements"));
 
 function useHealth() {
   const [status, setStatus] = useState("checking");
@@ -187,6 +202,7 @@ function Navbar() {
           <a href="/#languages" onClick={close}>
             Languages
           </a>
+          <Link to="/announcements" onClick={close}>Announcements</Link>
           <div className="nav-auth-mobile">
             <Link to="/login" className="btn btn-ghost" onClick={close}>
               Log in
@@ -290,14 +306,40 @@ function ProtectedRoute() {
   return <Outlet />;
 }
 
+function AdminRoute() {
+  const token = localStorage.getItem("access_token");
+  const user = JSON.parse(localStorage.getItem("user") || "null");
+
+  if (!token) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (user?.role?.trim().toLowerCase() !== "admin") {
+    return <Navigate to="/dashboard" replace />;
+  }
+
+  return <Outlet />;
+}
+
 /* Sidebar placeholder: used by the logged-in area in later tasks */
 
 const SIDE_ITEMS = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { to: "/announcements", label: "Announcements", icon: Megaphone },
+  { to: "/dashboard/analytics", label: "Analytics", icon: BarChart3 },
+  { to: "/dashboard/delivery", label: "Delivery tracking", icon: Activity },
+  { to: "/dashboard/scheduled", label: "Schedule", icon: CalendarClock },
+  { to: "/dashboard/feedback", label: "Feedback", icon: MessageCircle },
   { to: "/dashboard/audience", label: "Audience", icon: Users },
   { to: "/dashboard/segments", label: "Segments", icon: Users },
   { to: "/dashboard/campaigns", label: "Campaigns", icon: Send },
   { to: "/dashboard/content-studio", label: "Content Studio", icon: Sparkles },
+    {
+    to: "/dashboard/channels",
+    label: "Channel Settings",
+    icon: Radio,
+    adminOnly: true,
+  },
   {
     to: "/dashboard/templates",
     label: "Template Library",
@@ -323,10 +365,23 @@ function AppLayout() {
   const user = JSON.parse(localStorage.getItem("user") || "null");
   const navigate = useNavigate();
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    let logoutWarning = "";
+    try {
+      await api.post("/auth/logout");
+    } catch (error) {
+      if (error.response?.status !== 401) {
+        logoutWarning =
+          "The browser session was cleared, but the server could not confirm token revocation.";
+      }
+    }
+
     localStorage.removeItem("access_token");
     localStorage.removeItem("user");
-    navigate("/login", { replace: true });
+    navigate("/login", {
+      replace: true,
+      state: logoutWarning ? { logoutWarning } : null,
+    });
   };
 
   return (
@@ -669,26 +724,38 @@ function Landing() {
 function App() {
   return (
     <BrowserRouter>
-      <Routes>
-        <Route element={<PublicLayout />}>
-          <Route path="/" element={<Landing />} />
-          <Route path="/login" element={<Login />} />
-          <Route path="/register" element={<Register />} />
-        </Route>
-        <Route element={<ProtectedRoute />}>
-          <Route path="/dashboard" element={<AppLayout />}>
-            <Route index element={<Dashboard />} />
-            <Route path="audience" element={<AudienceManagement />} />
-            <Route path="segments" element={<SegmentManagement />} />
-            <Route path="campaigns" element={<CampaignManagement />} />
-            <Route path="content-studio" element={<ContentStudio />} />
-            <Route path="compliance-rules" element={<ComplianceRules />} />
-            <Route path="templates" element={<TemplateLibrary />} />
-            <Route path="users" element={<UserManagement />} />
-            <Route path="*" element={<Dashboard />} />
+      <Suspense fallback={<div className="route-loading" role="status">Loading page…</div>}>
+        <Routes>
+          <Route element={<PublicLayout />}>
+            <Route path="/" element={<Landing />} />
+            <Route path="/login" element={<Login />} />
+            <Route path="/register" element={<Register />} />
+            <Route path="/feedback" element={<PublicFeedback />} />
+            <Route path="/announcements" element={<Announcements />} />
           </Route>
-        </Route>
-      </Routes>
+          <Route element={<ProtectedRoute />}>
+            <Route path="/dashboard" element={<AppLayout />}>
+              <Route index element={<Dashboard />} />
+              <Route path="analytics" element={<AnalyticsDashboard />} />
+              <Route path="delivery" element={<DeliveryTracking />} />
+              <Route path="scheduled" element={<ScheduledCampaigns />} />
+              <Route path="feedback" element={<FeedbackMonitoring />} />
+              <Route path="audience" element={<AudienceManagement />} />
+              <Route path="segments" element={<SegmentManagement />} />
+              <Route path="campaigns" element={<CampaignManagement />} />
+              <Route path="campaigns/:id/launch" element={<CampaignLaunch />} />
+              <Route path="content-studio" element={<ContentStudio />} />
+              <Route path="templates" element={<TemplateLibrary />} />
+              <Route element={<AdminRoute />}>
+                <Route path="channels" element={<ChannelSettings />} />
+                <Route path="compliance-rules" element={<ComplianceRules />} />
+                <Route path="users" element={<UserManagement />} />
+              </Route>
+              <Route path="*" element={<Dashboard />} />
+            </Route>
+          </Route>
+        </Routes>
+      </Suspense>
     </BrowserRouter>
   );
 }

@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { FileText, Pencil, Plus, Search, Tag, Trash2, X } from "lucide-react";
 import { api } from "../services/api";
-import "./ManagementPages.css";
-
+import MessagePreview from "../components/MessagePreview";
+import "../App.css";
 function getCurrentUserId() {
   let user;
   try {
@@ -351,6 +351,12 @@ export default function TemplateLibrary() {
                 <h3><FileText size={18} />{template.name}</h3>
                 <p className="template-type">{template.template_type}</p>
                 <p className="template-message-preview">{template.content}</p>
+                <MessagePreview
+                  title={template.name}
+                  subtitle={`${template.language} · Sample values shown`}
+                  text={renderPreview(template.content)}
+                  language={template.language}
+                />
                 {(template.tags || []).length > 0 && (
                   <div className="template-tags">
                     {(template.tags || []).map((tag) => <span key={tag}><Tag size={12} />{tag}</span>)}

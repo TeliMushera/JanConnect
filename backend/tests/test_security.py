@@ -21,6 +21,7 @@ class SecurityTests(unittest.TestCase):
         lifetime_minutes = (expires_at - created_at).total_seconds() / 60
 
         self.assertEqual(payload["sub"], "42")
+        self.assertEqual(payload["ver"], 0)
         self.assertAlmostEqual(
             lifetime_minutes,
             settings.ACCESS_TOKEN_EXPIRE_MINUTES,

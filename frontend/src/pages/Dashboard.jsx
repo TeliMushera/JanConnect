@@ -105,6 +105,7 @@ export default function Dashboard() {
   const [campaigns, setCampaigns] = useState([]);
   const [templateTotal, setTemplateTotal] = useState(0);
   const [offline, setOffline] = useState(false);
+  const [loadErrors, setLoadErrors] = useState([]);
   const [selectedLanguage, setSelectedLanguage] = useState("");
   const [selectedCampaignStatus, setSelectedCampaignStatus] = useState("");
 
@@ -122,6 +123,12 @@ export default function Dashboard() {
       if (!active) return;
 
       const [aud, seg, camp, temp] = results;
+      const requestLabels = ["audience", "segments", "campaigns", "templates"];
+      setLoadErrors(
+        results.flatMap((result, index) =>
+          result.status === "rejected" ? [requestLabels[index]] : [],
+        ),
+      );
 
       if (aud.status === "fulfilled") setAudience(aud.value.data);
       if (seg.status === "fulfilled") {
@@ -223,10 +230,10 @@ export default function Dashboard() {
     .filter((item) => item.count > 0);
 
   const stats = [
-    { label: "Audience members", value: audience.total_members ?? 0, icon: Users, tone: "violet", to: "/dashboard/audience" },
-    { label: "Segments", value: segmentTotal, icon: Layers, tone: "teal", to: "/dashboard/segments" },
-    { label: "Campaigns", value: campaigns.length, icon: Megaphone, tone: "gold", to: "/dashboard/campaigns" },
-    { label: "Templates", value: templateTotal, icon: FileText, tone: "rose", to: "/dashboard/templates" },
+    { label: "Audience members", value: loadErrors.includes("audience") ? "—" : audience.total_members ?? 0, icon: Users, tone: "violet", to: "/dashboard/audience" },
+    { label: "Segments", value: loadErrors.includes("segments") ? "—" : segmentTotal, icon: Layers, tone: "teal", to: "/dashboard/segments" },
+    { label: "Campaigns", value: loadErrors.includes("campaigns") ? "—" : campaigns.length, icon: Megaphone, tone: "gold", to: "/dashboard/campaigns" },
+    { label: "Templates", value: loadErrors.includes("templates") ? "—" : templateTotal, icon: FileText, tone: "rose", to: "/dashboard/templates" },
   ];
 
   const actions = [
@@ -248,7 +255,9 @@ export default function Dashboard() {
           <p>
             {loading
               ? "Your audience and campaign activity at a glance."
-              : `${audience.total_members ?? 0} audience members · ${activeCampaignCount} active or scheduled campaigns · ${reviewCount} awaiting review.`}
+              : loadErrors.includes("audience") || loadErrors.includes("campaigns")
+                ? "Some activity totals could not be loaded."
+                : `${audience.total_members ?? 0} audience members · ${activeCampaignCount} active or scheduled campaigns · ${reviewCount} awaiting review.`}
           </p>
           <div className="dash-hero-actions">
             {actions.map(({ to, label, icon: Icon }) => (
@@ -261,11 +270,11 @@ export default function Dashboard() {
         <div className="dash-hero-summary">
           <div>
             <span className="dash-summary-icon"><Megaphone size={18} /></span>
-            <span><strong>{loading ? "—" : activeCampaignCount}</strong><small>Active or scheduled</small></span>
+            <span><strong>{loading || loadErrors.includes("campaigns") ? "—" : activeCampaignCount}</strong><small>Active or scheduled</small></span>
           </div>
           <div>
             <span className="dash-summary-icon dash-summary-review"><ShieldCheck size={18} /></span>
-            <span><strong>{loading ? "—" : reviewCount}</strong><small>Awaiting review</small></span>
+            <span><strong>{loading || loadErrors.includes("campaigns") ? "—" : reviewCount}</strong><small>Awaiting review</small></span>
           </div>
         </div>
       </section>
@@ -273,6 +282,11 @@ export default function Dashboard() {
       {offline && !loading && (
         <div className="dash-alert">
           Could not reach the server. Make sure the backend is running on port 8000.
+        </div>
+      )}
+      {!offline && !loading && loadErrors.length > 0 && (
+        <div className="dash-alert" role="status">
+          Could not load {loadErrors.join(", ")} data. Refresh the page to try again.
         </div>
       )}
 
@@ -298,6 +312,8 @@ export default function Dashboard() {
 
           {loading ? (
             <div className="dash-skeleton-list"><span /><span /><span /></div>
+          ) : loadErrors.includes("campaigns") ? (
+            <p className="dash-muted">Campaign data could not be loaded.</p>
           ) : recent.length === 0 ? (
             <div className="dash-empty">
               <Megaphone size={30} />
@@ -327,6 +343,8 @@ export default function Dashboard() {
           </div>
           {loading ? (
             <div className="dash-skeleton-list"><span /><span /></div>
+          ) : loadErrors.includes("campaigns") ? (
+            <p className="dash-muted">Campaign data could not be loaded.</p>
           ) : attentionItems.length ? (
             <ul className="dash-attention-list">
               {attentionItems.map(({ status, title, description, count, icon: Icon }) => (
@@ -383,6 +401,8 @@ export default function Dashboard() {
         </div>
         {loading ? (
           <div className="dash-skeleton-list"><span /><span /></div>
+        ) : loadErrors.includes("audience") ? (
+          <p className="dash-muted">Audience language data could not be loaded.</p>
         ) : languageChartItems.length === 0 ? (
           <p className="dash-muted">Add audience members to see the language split.</p>
         ) : (
@@ -435,10 +455,14 @@ export default function Dashboard() {
             <h2>Campaign pipeline</h2>
             <p className="dash-panel-subtitle">A quick count of campaigns at each stage.</p>
           </div>
-          <span className="dash-muted">{campaigns.length} total</span>
+          <span className="dash-muted">
+            {loadErrors.includes("campaigns") ? "—" : campaigns.length} total
+          </span>
         </div>
         {loading ? (
           <div className="dash-skeleton-list"><span /><span /></div>
+        ) : loadErrors.includes("campaigns") ? (
+          <p className="dash-muted">Campaign data could not be loaded.</p>
         ) : campaigns.length ? (
           <div className="dash-chart-layout dash-campaign-chart-layout">
             <DonutChart

@@ -14,9 +14,14 @@ from app.schemas.segment import (
     SegmentMembersResponse,
 )
 from app.services.segment_rule_engine import build_segment_query
+from app.routers.auth import get_current_user
 
 
-router = APIRouter(prefix="/api/segments", tags=["Audience Segmentation"])
+router = APIRouter(
+    prefix="/api/segments",
+    tags=["Audience Segmentation"],
+    dependencies=[Depends(get_current_user)],
+)
 
 
 def get_filter_rules(segment_rules):
@@ -119,10 +124,12 @@ def list_segments(
 
     results = []
     for segment in segments:
+        member_count_error = None
         try:
             member_count = get_matching_query(db, segment.filter_rules or {}).count()
-        except HTTPException:
-            member_count = 0
+        except HTTPException as exc:
+            member_count = None
+            member_count_error = exc.detail
 
         results.append({
             "id": segment.id,
@@ -131,6 +138,7 @@ def list_segments(
             "filter_rules": segment.filter_rules or {},
             "created_at": segment.created_at,
             "member_count": member_count,
+            "member_count_error": member_count_error,
         })
 
     return {

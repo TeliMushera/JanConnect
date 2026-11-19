@@ -54,6 +54,14 @@ class Campaign(Base):
         DateTime, nullable=True
     )
 
+    schedule_timezone: Mapped[str] = mapped_column(
+        String(64), default="UTC", nullable=False
+    )
+
+    recurrence: Mapped[str | None] = mapped_column(
+        String(16), nullable=True
+    )
+
     status: Mapped[str] = mapped_column(
         String(30), default="Draft", nullable=False
     )

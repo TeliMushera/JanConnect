@@ -10,7 +10,7 @@ import {
 import { api } from "../services/api";
 import { useEffect } from "react";
 
-const ROLES = ["Admin", "Campaign Manager", "Communication Team"];
+const ROLES = ["Campaign Manager", "Communication Team"];
 
 function getPasswordStrength(password) {
   let score = 0;

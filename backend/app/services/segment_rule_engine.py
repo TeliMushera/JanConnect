@@ -1,10 +1,12 @@
 
 from datetime import datetime, timedelta
 
-from sqlalchemy import and_, or_
+from sqlalchemy import and_, exists, or_
 from sqlalchemy.orm import Session
 
 from app.models.audience_member import AudienceMember
+from app.models.engagement_event import EngagementEvent
+from app.models.message import Message
 from app.models.message_engagement import MessageEngagement
 
 
@@ -57,18 +59,21 @@ def build_rule_condition(field: str, operator: str, value=None):
 
         cutoff = datetime.utcnow() - timedelta(days=value)
 
-        return (
-            Session.query_property
-            if False
-            else
-            __import__("sqlalchemy").exists().where(
-                and_(
-                    MessageEngagement.audience_member_id
-                    == AudienceMember.id,
-                    MessageEngagement.opened_at >= cutoff,
-                )
+        legacy_open = exists().where(
+            and_(
+                MessageEngagement.audience_member_id == AudienceMember.id,
+                MessageEngagement.opened_at >= cutoff,
             )
         )
+        tracked_open = exists().where(
+            and_(
+                EngagementEvent.message_id == Message.id,
+                Message.audience_member_id == AudienceMember.id,
+                EngagementEvent.event_type == "open",
+                EngagementEvent.created_at >= cutoff,
+            )
+        )
+        return or_(legacy_open, tracked_open)
 
     if field not in ALLOWED_FIELDS:
         raise ValueError(f"Unsupported segment field: {field}")
