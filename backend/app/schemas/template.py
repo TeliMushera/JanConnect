@@ -8,7 +8,7 @@ class TemplateCreate(BaseModel):
     category: str = "General"
     tags: list[str] = Field(default_factory=list)
     language: str = "English"
-    created_by: int | None = None
+    created_by: int
 
 
 class TemplateUpdate(BaseModel):

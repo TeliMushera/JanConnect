@@ -8,32 +8,19 @@ from app.schemas.campaign import (
     CampaignUpdate,
     CampaignResponse,
 )
-from app.models.user import User
-from app.routers.auth import get_current_user, require_role
 
-router = APIRouter(
-    prefix="/api/campaigns",
-    tags=["Campaigns"],
-    dependencies=[Depends(get_current_user)],
-)
-campaign_manager = require_role("Admin", "Campaign Manager")
-campaign_creator = require_role("Admin", "Campaign Manager", "Communication Team")
+router = APIRouter(prefix="/api/campaigns", tags=["Campaigns"])
 
 VALID_STATUSES = {
     "Draft", "In Review", "Approved", "Scheduled",
-    "Running", "Completed", "Failed", "Cancelled",
+    "Running", "Completed", "Failed"
 }
 
 
 
 @router.post("/", response_model=CampaignResponse, status_code=201)
-def create_campaign(
-    data: CampaignCreate,
-    db: Session = Depends(get_db),
-    user: User = Depends(campaign_creator),
-):
+def create_campaign(data: CampaignCreate, db: Session = Depends(get_db)):
     campaign_data = data.model_dump()
-    campaign_data["created_by"] = user.id
 
     # Automatically assign High priority to Emergency Alerts.
     if campaign_data["campaign_type"].strip().lower() == "emergency alert":
@@ -101,7 +88,6 @@ def update_campaign(
     campaign_id: int,
     data: CampaignUpdate,
     db: Session = Depends(get_db),
-    user: User = Depends(campaign_manager),
 ):
     campaign = db.query(Campaign).filter(
         Campaign.id == campaign_id
@@ -154,7 +140,6 @@ def change_campaign_status(
     campaign_id: int,
     status: str,
     db: Session = Depends(get_db),
-    user: User = Depends(campaign_manager),
 ):
     if status not in VALID_STATUSES:
         raise HTTPException(status_code=400, detail="Invalid campaign status")
@@ -173,11 +158,7 @@ def change_campaign_status(
 
 
 @router.post("/{campaign_id}/clone", response_model=CampaignResponse, status_code=201)
-def clone_campaign(
-    campaign_id: int,
-    db: Session = Depends(get_db),
-    user: User = Depends(campaign_manager),
-):
+def clone_campaign(campaign_id: int, db: Session = Depends(get_db)):
     original = db.query(Campaign).filter(
         Campaign.id == campaign_id
     ).first()
@@ -197,7 +178,7 @@ def clone_campaign(
             if original.campaign_type.strip().lower() == "emergency alert"
             else original.priority
         ),
-        created_by=user.id,
+        created_by=original.created_by,
         start_date=original.start_date,
         end_date=original.end_date,
         status="Draft",
@@ -210,11 +191,7 @@ def clone_campaign(
 
 
 @router.delete("/{campaign_id}", status_code=204)
-def delete_campaign(
-    campaign_id: int,
-    db: Session = Depends(get_db),
-    user: User = Depends(require_role("Admin")),
-):
+def delete_campaign(campaign_id: int, db: Session = Depends(get_db)):
     campaign = db.query(Campaign).filter(
         Campaign.id == campaign_id
     ).first()

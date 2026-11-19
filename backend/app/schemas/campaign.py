@@ -19,9 +19,7 @@ CampaignStatus = Literal[
     "Running",
     "Completed",
     "Failed",
-    "Cancelled",
 ]
-CampaignRecurrence = Literal["daily", "weekly"]
 
 
 def _validate_schedule(start_date: datetime | None, end_date: datetime | None) -> None:
@@ -37,11 +35,9 @@ class CampaignCreate(BaseModel):
     target_segments: list[int] = Field(default_factory=list)
     channels: list[str] = Field(default_factory=list)
     priority: CampaignPriority = "Normal"
-    created_by: int | None = Field(default=None, gt=0)
+    created_by: int = Field(gt=0)
     start_date: datetime | None = None
     end_date: datetime | None = None
-    schedule_timezone: str = Field(default="UTC", max_length=64)
-    recurrence: CampaignRecurrence | None = None
     status: CampaignStatus = "Draft"
 
     @model_validator(mode="after")
@@ -60,8 +56,6 @@ class CampaignUpdate(BaseModel):
     priority: CampaignPriority | None = None
     start_date: datetime | None = None
     end_date: datetime | None = None
-    schedule_timezone: str | None = Field(default=None, max_length=64)
-    recurrence: CampaignRecurrence | None = None
     status: CampaignStatus | None = None
 
     @model_validator(mode="after")
@@ -82,8 +76,6 @@ class CampaignResponse(BaseModel):
     created_by: int
     start_date: datetime | None
     end_date: datetime | None
-    schedule_timezone: str = "UTC"
-    recurrence: CampaignRecurrence | None = None
     status: str
     created_at: datetime
 

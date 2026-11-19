@@ -1,11 +1,10 @@
 import { useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Eye, EyeOff, LogIn, ShieldCheck } from "lucide-react";
 import { api } from "../services/api";
 
 function Login() {
   const navigate = useNavigate();
-  const location = useLocation();
 
   const [form, setForm] = useState({
     email: "",
@@ -122,11 +121,6 @@ navigate("/dashboard");
             {error && (
               <div className="login-error" role="alert">
                 {error}
-              </div>
-            )}
-            {location.state?.logoutWarning && (
-              <div className="login-error" role="status">
-                {location.state.logoutWarning}
               </div>
             )}
 

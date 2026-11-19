@@ -11,25 +11,13 @@ from app.schemas.template import (
     TemplateUpdate,
     TemplateResponse,
 )
-from app.routers.auth import get_current_user, require_role
-from app.models.user import User
 
-router = APIRouter(
-    prefix="/api/templates",
-    tags=["Templates"],
-    dependencies=[Depends(get_current_user)],
-)
+router = APIRouter(prefix="/api/templates", tags=["Templates"])
 
 
 @router.post("/", response_model=TemplateResponse, status_code=201)
-def create_template(
-    data: TemplateCreate,
-    db: Session = Depends(get_db),
-    user: User = Depends(require_role("Admin", "Campaign Manager", "Communication Team")),
-):
-    template_data = data.model_dump()
-    template_data["created_by"] = user.id
-    template = Template(**template_data)
+def create_template(data: TemplateCreate, db: Session = Depends(get_db)):
+    template = Template(**data.model_dump())
     db.add(template)
     db.commit()
     db.refresh(template)

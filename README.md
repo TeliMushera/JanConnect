@@ -1,166 +1,249 @@
-# JanConnect
+# JanConnect: AI-Powered Multilingual Public Awareness and Mass Communication Platform
 
-**AI-Powered Multilingual Public Awareness and Mass Communication Platform**
+A full-stack platform for managing audiences, building targeted segments, and planning public-awareness campaigns with reusable message templates.
 
-JanConnect is a full-stack platform for planning, producing, approving, and tracking public-awareness campaigns. It combines role-based campaign management, audience segmentation, AI-assisted multilingual content, configurable communication channels, delivery tracking, engagement analytics, scheduling, and public announcements.
-
-> **Project status:** Milestones 1 and 2 are complete, and Milestone 3 delivery foundations are implemented. Live-provider deployment, public webhook validation, distributed scheduling, and operational monitoring still require environment-specific configuration and testing.
+> **Status: Milestones 1 and 2 complete (Tasks 1 to 12).**
+> Milestone 2 adds AI drafting, translation, personalization, tone and quality review, compliance, and content approval. Delivery and analytics remain future work.
 
 ---
 
-## Features
+## Table of Contents
 
-### Audience and campaign management
-- JWT authentication with Admin, Campaign Manager, and Communication Team roles
-- Audience CRUD, search, filtering, statistics, and CSV/Excel bulk import
-- JSON-based saved segments with AND/OR rules and membership previews
-- Campaign and reusable template management
-- Campaign cloning, statuses, priorities, review, and approval workflows
-- Role-aware React dashboard and protected routes
+1. [Project Overview](#project-overview)
+2. [Milestone 1: Foundation and Campaign Management (Tasks 1–6)](#milestone-1-foundation-and-campaign-management-tasks-1-6)
+3. [Milestone 2: AI Content Workflow (Tasks 7–12)](#milestone-2-ai-content-workflow-tasks-7-12)
+4. [Tech Stack](#tech-stack)
+5. [Project Structure](#project-structure)
+6. [Database Design](#database-design)
+7. [Getting Started](#getting-started)
+8. [Environment Variables](#environment-variables)
+9. [User Roles](#user-roles)
+10. [API Overview](#api-overview)
+11. [Demo Flow](#demo-flow)
+12. [Troubleshooting](#troubleshooting)
 
-### AI content workflow
-- Campaign-aware content generation with Gemini or Groq
-- Translation support for Hindi, Kannada, Tamil, Telugu, Marathi, Bengali, Gujarati, Malayalam, Punjabi, and Urdu
-- Placeholder protection and reusable translation caching
-- Segment-specific personalization and recipient previews
-- Tone, sentiment, clarity, and readability analysis
-- Compliance rules, AI quality reviews, approval/rejection history, and change tracking
-- End-to-end campaign content pipeline
+---
 
-### Distribution and engagement
-- Email, SMS, WhatsApp, Web Broadcast, and Firebase Push channel adapters
-- Mock mode for safe local testing
-- Campaign launches and provider-specific delivery attempts
-- Email open tracking, tracked links, feedback, and engagement events
-- Scheduled and recurring campaigns with an in-process scheduler
-- Automatic retry and optional automated follow-up rules
-- SendGrid, Twilio, SMTP, and Fast2SMS integration foundations
-- Signed-provider webhook handling and consent-based STOP keyword support
-- Funnel, channel, language, segment, campaign, and trend analytics
-- CSV and PDF analytics exports
+## Project Overview
+
+JanConnect is a full-stack platform for organizing public-awareness communication. Teams can manage users, audiences, and saved segments; plan campaigns and message templates; then draft, translate, personalize, review, and approve campaign content.
+
+> **Implementation status:** Milestones 1 and 2 (Tasks 1–12) are implemented. The platform prepares and approves content; external message delivery, scheduling execution, and delivery analytics are future work.
+
+## Milestone 1: Foundation and Campaign Management (Tasks 1–6)
+
+### Task 1: Project Setup, Database Design, and Landing Page
+- FastAPI backend organized into routers, models, schemas, services, and core configuration.
+- SQLAlchemy persistence, environment-based settings, and Alembic database migrations.
+- React application with routed public and authenticated experiences, shared navigation, and responsive landing page.
+- `GET /health` endpoint and configured frontend/backend CORS.
+
+### Task 2: User Registration
+- `POST /auth/register` validates registration details and prevents duplicate accounts.
+- Passwords are hashed before storage; they are never saved as plain text.
+- Registration form provides validation and clear success/error feedback.
+- Users can request supported non-admin roles; administrative access is managed by an Admin.
+
+### Task 3: Login, JWT Authentication, and Role-Based Access
+- `POST /auth/login` issues a JWT and `GET /auth/me` returns the authenticated user profile.
+- Reusable authentication and role-checking dependencies protect backend routes.
+- Admin APIs support listing users, changing roles, and activating or deactivating accounts.
+- Frontend attaches the token to API requests, protects dashboard routes, and handles expired authentication.
+- Admin-only User Management and role-aware dashboard navigation.
+
+### Task 4: Audience Database Management
+- Audience-member CRUD, pagination, search, and filtering.
+- CSV/Excel bulk import with row-level validation and an import summary.
+- Duplicate contact prevention and audience statistics by language, city, and channel.
+- Audience UI provides member management, filtering, sorting, import, and summary metrics.
+
+### Task 5: Audience Segmentation
+- Saved segments use JSON filter rules, including demographic, location, language, occupation, department, and engagement criteria.
+- AND/OR rule composition and a preview endpoint for estimated membership before saving.
+- Paginated segment-member endpoint and UI for creating segments, previewing matches, and inspecting members.
+
+### Task 6: Campaign Creation, Templates, and Content Library
+- Campaign CRUD, status updates, and cloning APIs.
+- Campaign types include Awareness, Emergency Alert, Educational, and Organizational Announcement.
+- Campaign statuses include Draft, In Review, Approved, Scheduled, Running, Completed, and Failed.
+- Emergency Alert campaigns automatically receive **High** priority; other campaign priorities can be selected.
+- Campaign ownership is associated with the signed-in user, and target segments are validated.
+- Template CRUD, category filtering, and search across template content and tags.
+- Templates support placeholders such as `{name}` and `{area}`, with a sample-data preview endpoint.
+- Four-step campaign wizard covers basic information, audience, channels and dates, and review; templates can be used during campaign creation.
+- Campaign list and Template Library provide search, filters, status/category navigation, and create/edit workflows.
+
+## Milestone 2: AI Content Workflow (Tasks 7–12)
+
+### Task 7: AI Content Generation
+- Authenticated `POST /ai/generate` accepts campaign type, topic, audience, tone, length/channel, and key points.
+- Campaign-type prompts are maintained separately from the API route.
+- Configurable LLM provider integration supports Gemini and Groq, with environment-stored credentials, request timeouts, retries, and rate limiting.
+- Generated prompts and output are persisted with user and campaign context and are available in generation history.
+- Channel-aware output supports concise SMS content, character counting, and clear reporting when SMS text is shortened.
+- Content Studio supports editing, regeneration, copying, saving drafts, and saving generated content as a template.
+
+### Task 8: Multilingual Translation
+- `POST /ai/translate` translates one message; `POST /ai/translate/bulk` translates to multiple supported Indian languages.
+- Supported languages: Hindi, Kannada, Tamil, Telugu, Marathi, Bengali, Gujarati, Malayalam, Punjabi, and Urdu.
+- Placeholders, links, dates, and numbers are protected during translation; repeated translations can use cached results.
+- Language detection is available through `POST /ai/detect-language`.
+- Translations are associated with their source content and support editing, re-translation, review, approval, and status tracking.
+- Content Studio presents source and translated messages, language selection, and translation status controls.
+
+### Task 9: Audience-Specific Personalization
+- `POST /ai/personalize` supports placeholder filling and audience-aware message personalization.
+- Segment-wise variants can be generated, edited, and saved for campaign audiences.
+- A preview endpoint renders a message for a sample recipient, including available profile details and language.
+- Content Studio provides segment variant editing, placeholder helpers, and recipient preview.
+
+### Task 10: Sentiment-Aware Tone Analysis
+- `POST /ai/analyze-tone` returns tone, sentiment, readability, clarity, and campaign-tone alignment information.
+- `POST /ai/improve-tone` provides suggestions and an improved version of the message.
+- Rule-based checks supplement analysis for channel length and common readability/tone issues.
+- Analysis results are persisted, and Content Studio supports reviewing suggestions and comparing original and improved copy.
+
+### Task 11: AI Quality Review, Compliance, and Approval
+- `POST /ai/review` returns a structured quality report with an overall score, issues, and suggested fixes.
+- Admin-managed compliance rules support banned words, required phrases, and maximum lengths by channel.
+- Review results and compliance rules are exposed through APIs and the Content Studio/Compliance Rules UI.
+- Content can be submitted for review, then approved or rejected by authorized reviewers with comments.
+- Approval is blocked when critical review issues remain or the content has changed since its review.
+- Approval actions and comments are recorded in an audit history.
+
+### Task 12: End-to-End Content Workflow
+- `POST /campaigns/{id}/content/pipeline` runs the campaign content workflow: generation, translation, personalization, tone analysis, and review.
+- Campaign content is stored by campaign, language, segment, channel, and status.
+- Content Studio provides a guided Generate → Translate → Personalize → Tone → Review → Approve workflow and campaign-linked content summaries.
+- AI health and usage endpoints are available at `/ai/health` and `/ai/usage`; interactive API documentation is available at `/docs`.
+- Backend workflow tests include mocked AI-provider calls.
+
+### Shared User Interface
+- Role-aware dashboard with audience and campaign summaries, recent activity, and interactive visualizations.
+- Responsive layouts for desktop and mobile, consistent form controls, status indicators, empty states, and loading/error feedback.
+- Campaign, audience, segment, template, and content-management pages are integrated with the backend APIs.
 
 ---
 
 ## Tech Stack
 
 | Layer | Technology |
-|---|---|
-| Frontend | React 19, Vite, React Router, Axios, Lucide React |
-| Backend | Python 3.12, FastAPI, SQLAlchemy, Alembic |
-| Database | PostgreSQL 16 |
-| Authentication | JWT and bcrypt |
-| AI providers | Google Gemini and Groq |
-| Notifications | Firebase Cloud Messaging |
-| Data import/export | pandas, openpyxl, ReportLab |
-| Deployment | Docker and Docker Compose |
+|-------|-----------|
+| Backend | Python 3.12, FastAPI, SQLAlchemy, Alembic, Pydantic |
+| Database | PostgreSQL |
+| Auth | JWT (python-jose), bcrypt (passlib) |
+| Data import | pandas, openpyxl |
+| Frontend | React 19, Vite, React Router, Axios, lucide-react |
 
 ---
 
 ## Project Structure
 
-```text
+```
 MassCommPlatform/
 ├── backend/
 │   ├── app/
-│   │   ├── core/           # Configuration and JWT/password security
-│   │   ├── models/         # SQLAlchemy models
-│   │   ├── routers/        # API endpoints
-│   │   ├── schemas/        # Request and response models
-│   │   └── services/       # AI, channels, scheduling, analytics, and delivery
-│   ├── alembic/            # Database migrations
-│   ├── scripts/            # Admin bootstrap and demo-data seeder
-│   └── tests/              # Backend unittest suite
+│   │   ├── core/          # config, security (JWT, hashing)
+│   │   ├── models/        # SQLAlchemy models, including AI content workflow
+│   │   ├── schemas/       # Pydantic schemas
+│   │   ├── routers/       # auth, admin, audience, campaigns, AI, and more
+│   │   ├── services/      # segment rules, AI client, prompts, and rate limiting
+│   │   ├── database.py    # engine and session
+│   │   └── main.py        # FastAPI app, CORS, /health
+│   ├── alembic/           # database migrations
+│   ├── alembic.ini
+│   └── .env               # local secrets (not committed)
 ├── frontend/
-│   └── src/
-│       ├── components/
-│       ├── pages/
-│       ├── services/
-│       └── App.jsx
-├── docker-compose.yml
+│   ├── src/
+│   │   ├── pages/         # Login, Register, Dashboard, Audience, Segments,
+│   │   │                  # Campaigns, Templates, Content Studio, User Management
+│   │   ├── services/api.js
+│   │   ├── App.jsx        # routing and layouts
+│   │   └── App.css        # global theme and styles
+│   └── package.json
 └── README.md
 ```
 
 ---
 
-## Prerequisites
+## Database Design
 
-- Python 3.12+
-- Node.js 20+ (Node.js 22 is used by the frontend Docker image)
-- PostgreSQL 16 or Docker with Docker Compose
-- A Gemini or Groq API key for live AI features
-- Provider accounts only when testing live Email, SMS, WhatsApp, or Push delivery
+Main tables:
+
+| Table | Purpose |
+|-------|---------|
+| `roles` | Admin, Campaign Manager, Communication Team |
+| `users` | Registered users with hashed passwords and a role |
+| `audience_members` | People who receive communication (language, city, channel, consent, and so on) |
+| `segments` | Saved audience groups with JSON filter rules |
+| `audience_segment` | Link between audience members and segments |
+| `campaigns` | Campaign details, type, priority, status, channels, dates, target segments |
+| `templates` | Reusable messages with placeholders, language, category and tags |
+| `messages` | Prepared for later milestones |
+| `delivery_logs` | Prepared for later milestones |
+| `message_engagement` | Prepared for later milestones |
+| `feedback` | Prepared for later milestones |
+| `generated_contents` | AI prompt/output history, ownership, and review status |
+| `content_translations` | Cached translations and human review status |
+| `content_variants` | Campaign segment-wise variants |
+| `tone_analyses` | Tone, sentiment, clarity, readability, and suggestions |
+| `compliance_rules` | Admin-managed review rules |
+| `content_reviews` | AI review scores/issues for a specific text revision |
+| `approval_audits` | Submission, approval, and rejection actions/comments |
+| `campaign_contents` | Campaign content by language, segment, channel, and status |
+
+Schema changes are tracked with Alembic migrations in `backend/alembic/versions/`.
 
 ---
 
-## Quick Start
+## Getting Started
 
-### 1. Clone and enter the project
+### Prerequisites
+- Python 3.12 or newer
+- Node.js 20 or newer
+- PostgreSQL running locally
+
+### 1. Clone the repository
 
 ```bash
-git clone <your-github-repository-url>
+git clone <your-repository-url>
 cd MassCommPlatform
 ```
 
-### 2. Configure the backend
+### 2. Create the database
+
+```sql
+CREATE DATABASE mass_communication_db;
+```
+
+### 3. Backend setup
 
 ```bash
 cd backend
 python -m venv .venv
-```
 
-Activate the virtual environment:
-
-**Windows PowerShell**
-
-```powershell
-.venv\Scripts\Activate.ps1
-```
-
-**macOS/Linux**
-
-```bash
+# Windows
+.venv\Scripts\activate
+# macOS / Linux
 source .venv/bin/activate
+
+pip install fastapi "uvicorn[standard]" sqlalchemy alembic "psycopg[binary]" \
+    pydantic-settings "pydantic[email]" python-jose passlib bcrypt \
+    python-multipart pandas openpyxl
 ```
 
-Install dependencies:
-
-```bash
-pip install -r requirements.txt
-```
-
-Create `backend/.env`:
-
-```env
-DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5432/mass_communication_db
-SECRET_KEY=<long-random-secret>
-CHANNEL_ENCRYPTION_KEY=<long-random-encryption-secret>
-CORS_ORIGINS=http://localhost:5173
-PUBLIC_BASE_URL=http://127.0.0.1:8000
-PUBLIC_FRONTEND_URL=http://localhost:5173
-
-# Choose one AI provider.
-AI_PROVIDER=gemini
-GEMINI_API_KEY=<gemini-api-key>
-# GROQ_API_KEY=<groq-api-key>
-```
-
-Create a PostgreSQL database named `mass_communication_db`, then apply migrations and start FastAPI:
+Create `backend/.env` (see [Environment Variables](#environment-variables)), then run the migrations and start the server:
 
 ```bash
 alembic upgrade head
 uvicorn app.main:app --reload
 ```
 
-Useful backend URLs:
-
 - API: http://127.0.0.1:8000
-- Swagger UI: http://127.0.0.1:8000/docs
-- Health: http://127.0.0.1:8000/health
-- Database health: http://127.0.0.1:8000/health/db
+- Swagger docs: http://127.0.0.1:8000/docs
+- Health check: http://127.0.0.1:8000/health
 
-### 3. Configure and start the frontend
-
-In a second terminal:
+### 4. Frontend setup
 
 ```bash
 cd frontend
@@ -168,260 +251,114 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173.
+The app opens at http://localhost:5173.
 
-For local development, create `frontend/.env` by copying `frontend/.env.example`. The Vite `VITE_*` values are embedded into the frontend at startup/build time:
-
-```env
-VITE_API_URL=http://127.0.0.1:8000
-VITE_FIREBASE_API_KEY=
-VITE_FIREBASE_AUTH_DOMAIN=
-VITE_FIREBASE_PROJECT_ID=
-VITE_FIREBASE_MESSAGING_SENDER_ID=
-VITE_FIREBASE_APP_ID=
-VITE_FIREBASE_VAPID_KEY=
-```
-
-Restart Vite after changing frontend environment variables. If you use Docker Compose, put the Firebase `VITE_*` values in the root `.env` before running `docker compose up --build`; changing those values requires rebuilding the frontend image.
-
----
-
-## Docker Compose
-
-Set strong secrets in the terminal or an untracked repository-root `.env` file:
-
-```env
-SECRET_KEY=<strong-random-secret>
-CHANNEL_ENCRYPTION_KEY=<strong-random-encryption-secret>
-POSTGRES_PASSWORD=<database-password>
-
-# Optional Firebase browser configuration
-VITE_FIREBASE_API_KEY=
-VITE_FIREBASE_AUTH_DOMAIN=
-VITE_FIREBASE_PROJECT_ID=
-VITE_FIREBASE_MESSAGING_SENDER_ID=
-VITE_FIREBASE_APP_ID=
-VITE_FIREBASE_VAPID_KEY=
-```
-
-Start the stack:
-
-```bash
-docker compose up --build
-```
-
-- Frontend: http://localhost:8080
-- Backend: http://localhost:8000
-- Swagger: http://localhost:8000/docs
-- PostgreSQL: port 5432 inside the Compose network
-
-Docker migrations run automatically before the backend starts. PostgreSQL data is stored in the `janconnect-db` volume.
-
-Stop the stack without deleting data:
-
-```bash
-docker compose down
-```
+> The backend only allows requests from `http://localhost:5173`. If you run the frontend on another port, update the CORS origin in `backend/app/main.py`.
 
 ---
 
 ## Environment Variables
 
-### Backend
+Create `backend/.env`:
 
-| Variable | Required | Description |
-|---|---:|---|
-| `DATABASE_URL` | Yes | SQLAlchemy PostgreSQL connection URL |
-| `SECRET_KEY` | Yes | Signs and validates application JWTs |
-| `CHANNEL_ENCRYPTION_KEY` | Yes for live channels | Encrypts provider credentials in the database |
-| `CORS_ORIGINS` | Yes | Comma-separated allowed frontend origins |
-| `PUBLIC_BASE_URL` | Recommended | Public API URL used in links and provider callbacks |
-| `PUBLIC_FRONTEND_URL` | Recommended | Public frontend URL used in links |
-| `GEMINI_API_KEY` | For Gemini | Google Gemini API key |
-| `GROQ_API_KEY` | For Groq | Groq API key |
-| `AI_PROVIDER` | No | `gemini` (default) or `groq` |
-| `GEMINI_MODEL` | No | Defaults to `gemini-3.1-flash-lite` |
-| `GROQ_MODEL` | No | Defaults to `llama-3.3-70b-versatile` |
-| `AI_REQUEST_TIMEOUT_SECONDS` | No | AI request timeout, 1–120 seconds |
-| `AI_MAX_RETRIES` | No | Maximum provider retries, 0–5 |
-| `AI_RATE_LIMIT_PER_MINUTE` | No | AI rate limit per worker |
-| `ACCESS_TOKEN_EXPIRE_MINUTES` | No | JWT lifetime; default 720 minutes |
-| `MESSAGE_RETRY_GAP_SECONDS` | No | Minimum retry gap; default 60 seconds |
+```env
+DATABASE_URL=postgresql+psycopg://<user>:<password>@localhost:5432/mass_communication_db
+SECRET_KEY=<a-long-random-string>
+GEMINI_API_KEY=<your-gemini-api-key>
+# Optional alternative:
+# AI_PROVIDER=groq
+# GROQ_API_KEY=<your-groq-api-key>
+# GEMINI_MODEL=gemini-3.1-flash-lite
+# AI_REQUEST_TIMEOUT_SECONDS=30
+# AI_MAX_RETRIES=1
+# AI_RATE_LIMIT_PER_MINUTE=20
+# ACCESS_TOKEN_EXPIRE_MINUTES=720
+```
 
-Keep `CHANNEL_ENCRYPTION_KEY` stable. Changing it makes previously stored channel credentials unreadable. Never commit `.env` files or provider secrets.
+Optional frontend variable (`frontend/.env`):
+
+```env
+VITE_API_URL=http://127.0.0.1:8000
+```
+
+Choose one supported provider and store its key only in `backend/.env`. Gemini is the default; if Gemini is not configured and a Groq key is present, the service uses Groq. Set `AI_PROVIDER=groq` to select Groq explicitly. AI requests are protected by JWT authentication, and provider errors return a retryable API error.
+
+**Never commit `.env` files.** They are listed in `.gitignore`.
 
 ---
 
-## First Run and Demo Data
+## User Roles
 
-Public registration does not permit creating an Admin account.
+| Role | Access |
+|------|--------|
+| **Admin** | Everything, including User Management and compliance-rule administration |
+| **Campaign Manager** | Audience, segments, campaigns, content review, and approval |
+| **Communication Team** | Audience, segments, campaigns, and content drafting |
 
-1. Register a normal account through the frontend.
-2. Promote it from the backend:
-
-**Local**
-
-```powershell
-cd backend
-.\.venv\Scripts\python.exe -m scripts.bootstrap_admin --email "you@example.com"
-```
-
-**Docker**
-
-```bash
-docker compose exec backend python -m scripts.bootstrap_admin --email "you@example.com"
-```
-
-3. Log out and log back in to refresh the role.
-4. Seed repeatable demonstration data:
-
-```powershell
-cd backend
-.\.venv\Scripts\python.exe -m scripts.seed_demo_data --email "you@example.com"
-```
-
-The demo data includes reserved `.test` recipients, a segment, a template, and a draft campaign. The seeder is repeatable and does not overwrite existing records.
-
----
-
-## Safe Mock-Mode Demo
-
-1. Register and log in.
-2. Add an audience member with consent enabled.
-3. Create a segment containing that member.
-4. Create a template and campaign.
-5. Build campaign content in Content Studio.
-6. Submit the content for review and approve it as a Campaign Manager or Admin.
-7. Open Channel Settings and set Email or SMS to **Mock**.
-8. Use the channel test button, then launch the approved campaign.
-9. Inspect delivery tracking and analytics.
-10. Open the public announcements page and publish a mock Web Broadcast if that channel is enabled.
-
-Mock mode does not send real Email, SMS, WhatsApp, or Push notifications.
-
----
-
-## Live Channel Setup
-
-Channel secrets are entered in **Channel Settings** and encrypted in the database.
-
-### Email
-- **SMTP:** configure host, port, credentials, TLS/STARTTLS, sender address, and sender name.
-- **SendGrid:** configure the API key and signed Event Webhook public key.
-- Webhook: `POST /webhooks/Email`
-
-SMTP has no standard delivery-status callback. SendGrid delivery events should be delivered to the public webhook URL.
-
-For Gmail SMTP, use `smtp.gmail.com`, port `587`, your full Gmail address as the username, and a Google App Password (not your normal Google password). Google requires 2-Step Verification for App Passwords. Use the same Gmail address as the sender and test delivery to an inbox you control.
-
-### SMS
-- **Twilio:** configure account SID, auth token, sender number, and callback URL.
-- **Fast2SMS:** configure the API key, sender ID, route, and webhook token.
-- Webhooks: `POST /webhooks/SMS`
-
-Twilio validates callbacks using `X-Twilio-Signature`. Fast2SMS callbacks require the configured `X-Webhook-Token`.
-
-Use the provider's own console to obtain credentials and verify the sender/number is enabled for your destination. Trial accounts may restrict recipients. Save in Live mode, then use the Channel Settings test-message button with your own phone before launching a campaign.
-
-### WhatsApp
-- Configure Twilio WhatsApp credentials and approved content templates.
-- Status and inbound callbacks: `POST /webhooks/WhatsApp`
-- Twilio callback signatures must be verifiable from a publicly reachable API host.
-
-The WhatsApp integration uses Twilio's approved template SID and optional JSON template variables; it does not send arbitrary free-form message text as an unapproved template. Configure an approved WhatsApp sender/template in Twilio first. Use `{{message}}` in a JSON variable value if the generated message should be inserted into a template variable, for example `{"1":"{{message}}"}`.
-
-### Push
-1. In the [Firebase Console](https://console.firebase.google.com/), create/select a project and register a **Web app**.
-2. In **Project settings → General → Your apps**, copy `apiKey`, `authDomain`, `projectId`, `messagingSenderId`, and `appId` into the matching `VITE_FIREBASE_*` entries in `frontend/.env` (local) or the root `.env` (Compose).
-3. In **Project settings → Cloud Messaging**, enable Firebase Cloud Messaging and create a Web Push certificate key pair. Put the key pair's public key in `VITE_FIREBASE_VAPID_KEY`.
-4. Restart Vite or rebuild the Docker frontend so its build contains those values.
-5. In **Channel Settings**, turn Push on, select Live, and provide the same Firebase project ID plus the project's service-account JSON. Save the settings.
-6. On the public Announcements page, click **Enable notifications** and allow notifications in the browser. Push enrollment also requires HTTPS (or localhost). To associate a device with a campaign recipient, enable notifications from the feedback link for that recipient.
-
-Firebase web app configuration and the VAPID public key are browser-visible configuration, not server secrets. Never put the Firebase service-account JSON in `frontend/.env`; it belongs only in the protected backend Channel Settings.
-
-### Public announcements
-
-The public `/announcements` page shows saved announcements and listens for new live updates. Admins and Campaign Managers can publish from that page by selecting a campaign and its **approved content**. Enable **Web Broadcast** in Channel Settings first. Publishing persists the announcement and broadcasts it to currently connected viewers; enabled Push settings also attempt push delivery to enrolled devices. A browser that was offline can see persisted announcements when it reloads the feed.
-
-For recipients outside your local machine, configure `PUBLIC_FRONTEND_URL` and `PUBLIC_BASE_URL` to publicly reachable HTTPS URLs. A `localhost` feedback link only opens on the machine running the app.
+Admin accounts cannot be created through public registration. Users register as Campaign Manager or Communication Team, and an Admin can change roles later in User Management.
 
 ---
 
 ## API Overview
 
-Interactive API documentation is available at `/docs`.
+Full interactive documentation is available at `/docs` (Swagger).
 
-| Area | Main routes |
-|---|---|
-| Health | `GET /health`, `GET /health/db` |
-| Authentication | `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, `POST /auth/logout` |
-| Administration | `/api/admin/users` |
-| Audience | `/api/audience` |
-| Segments | `/api/segments` |
-| Campaigns | `/api/campaigns` |
-| Templates | `/api/templates` |
-| AI content | `/ai/generate`, `/ai/translate`, `/ai/personalize`, `/ai/analyze-tone`, `/ai/review` |
-| Content approval | `/ai/compliance-rules`, `/ai/content/{id}/submit`, `/approve`, `/reject`, `/history` |
-| Channels | `/channels`, `/channels/{channel}/test` |
-| Sending | `/campaigns/{id}/send`, `/campaigns/{id}/schedule`, `/messages/{id}/retry` |
-| Delivery | `/campaigns/{id}/delivery`, `/campaigns/{id}/messages`, `/messages/failed` |
-| Tracking | `/t/{code}`, `/track/{tracking_id}/open.png`, `/public/feedback` |
-| Analytics | `/analytics/dashboard`, `/analytics/export`, `/analytics/export.pdf`, `/analytics/insights` |
-| Announcements | `/announcements`, `/public/announcements`, `/public/announcements/ws` |
-| Automation | `/automation-rules` |
-
-The route names above are grouped for readability; use `/docs` for exact methods and request schemas.
+| Area | Endpoints |
+|------|-----------|
+| Health | `GET /health` |
+| Auth | `POST /auth/register`, `POST /auth/login`, `GET /auth/me` |
+| Admin | `GET /api/admin/users`, `PATCH /api/admin/users/{id}/role`, `PATCH /api/admin/users/{id}/status` |
+| Audience | `POST/GET /api/audience/`, `GET /api/audience/stats`, `POST /api/audience/bulk-upload`, `GET/PUT/DELETE /api/audience/{id}` |
+| Segments | `POST/GET /api/segments/`, `POST /api/segments/preview`, `GET/PUT/DELETE /api/segments/{id}`, `GET /api/segments/{id}/members` |
+| Campaigns | `POST/GET /api/campaigns/`, `GET/PUT/DELETE /api/campaigns/{id}`, `PATCH /api/campaigns/{id}/status`, `POST /api/campaigns/{id}/clone` |
+| Templates | `POST/GET /api/templates/`, `GET/PUT/DELETE /api/templates/{id}`, `POST /api/templates/{id}/preview` |
+| AI generation | `POST /ai/generate`, `GET /ai/history`, `PATCH /ai/history/{id}` (edit title), `DELETE /ai/history/{id}` (remove from history) |
+| Translation | `POST /ai/translate`, `POST /ai/translate/bulk`, `POST /ai/detect-language` |
+| Personalization | `POST /ai/personalize`, `POST /ai/personalize/variants`, `POST /ai/personalize/preview` |
+| Tone and review | `POST /ai/analyze-tone`, `POST /ai/improve-tone`, `POST /ai/review` |
+| Compliance and approval | `/ai/compliance-rules`, `/ai/content/{id}/submit`, `/approve`, `/reject`, `/history` |
+| Campaign content pipeline | `POST /campaigns/{id}/content/pipeline`, `GET /campaigns/{id}/content` |
+| AI usage | `GET /ai/health`, `GET /ai/usage` |
 
 ---
 
-## Tests
+## Demo Flow
 
-Run the backend unittest suite from `backend`:
+1. Open the landing page and click **Register**.
+2. Register a user, then **Log in**. The dashboard menu depends on your role.
+3. Go to **Audience**: add members one by one, or bulk-upload a CSV.
+4. Go to **Segments**: click **New segment**, add rules (for example language = Tamil, age above 40, city = Chennai), preview the count, and save.
+5. Go to **Templates**: click **New Template** and save a message such as `Hello {name}, a health camp is happening in {area}.`
+6. Go to **Campaigns**: click **New Campaign**, choose the template in step 1, pick the segment in step 2, choose channels and dates in step 3, and **Save as Draft** in step 4.
+7. Open the campaign and select **Build content**. Use the Content Studio wizard to generate a message, translate it, create segment variants, analyze tone, and review it.
+8. Edit and review each language/segment message, submit it for approval, then have a Campaign Manager or Admin approve it. Critical compliance issues prevent approval.
+9. Back on the **Dashboard**, see the counts, recent campaigns and language chart update.
 
-```powershell
-.\.venv\Scripts\python.exe -m unittest discover -s tests -v
-```
+### Backend unit tests
 
-Run frontend checks:
+From the `backend` folder, run:
 
 ```bash
-cd frontend
-npm run lint
-npm run build
+.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-The available tests cover core campaign, AI, channel, security, scheduling, engagement, and delivery workflows. They do not replace provider test accounts or manual role-by-role browser testing.
+---
+
+## Troubleshooting
+
+| Problem | Fix |
+|---------|-----|
+| `No module named 'pydantic_settings'` (or another module) | Activate the virtual environment, then run `pip install pydantic-settings` (or the missing package). |
+| Backend cannot connect to the database | Check that PostgreSQL is running and `DATABASE_URL` in `.env` is correct. |
+| Tables are missing | Run `alembic upgrade head` from the `backend` folder. |
+| Frontend shows "Could not reach the server" | Start the backend on port 8000 and confirm `/health` responds. |
+| AI endpoint returns "AI is not configured" | Add `GEMINI_API_KEY` or `GROQ_API_KEY` to `backend/.env`, then restart FastAPI. |
+| CORS error in the browser | Run the frontend on port 5173, or change the allowed origin in `main.py`. |
+| bcrypt or passlib error on register or login | Install a compatible version: `pip install "bcrypt==4.0.1"`. |
 
 ---
 
-## Known Limitations
+## Roadmap
 
-- The scheduler runs inside each API process. Use a single worker until distributed locking or a queue-backed scheduler is added.
-- AI analysis and analytics insights use local deterministic heuristics rather than a model-backed classifier.
-- Web Broadcast publishes through the announcement workflow rather than the per-recipient campaign pipeline.
-- Email delivery relies on provider support for status callbacks; SMTP itself has no standard delivery webhook.
-- SMS and WhatsApp inbound processing requires public callback URLs and environment-specific provider configuration.
-- Live provider accounts, credentials, webhook certificates, and push service accounts are not included.
-- Interface-wide translation, complete role-by-role browser coverage, production monitoring, and deployment hardening remain outstanding.
-
----
-
-## Security Notes
-
-- Keep `SECRET_KEY` and `CHANNEL_ENCRYPTION_KEY` out of source control.
-- Back up `CHANNEL_ENCRYPTION_KEY` separately; it must remain stable.
-- Never commit API keys, Firebase service-account JSON, or database passwords.
-- Use mock channel mode unless a live send is explicitly approved.
-- Store provider and database secrets using environment variables or a production secrets manager.
-- Public webhook endpoints must be validated and served through HTTPS in production.
-
----
-
-## Contributing
-
-1. Create a feature branch.
-2. Keep frontend and backend changes in scope.
-3. Run migrations for schema changes.
-4. Run targeted tests and frontend lint/build checks.
-5. Open a pull request with setup and test details.
+- **Milestone 2:** Complete (Tasks 7 to 12): AI content generation, translation, personalization, tone analysis, quality review, compliance, and approval
+- **Milestone 3:** Email, SMS, WhatsApp and push delivery, scheduling, engagement tracking, analytics dashboards

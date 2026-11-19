@@ -20,8 +20,7 @@ import {
 } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { api } from "../services/api";
-import MessagePreview from "../components/MessagePreview";
-import "../App.css";
+import "./ContentStudio.css";
 
 const STEPS = ["Generate", "Translate", "Personalize", "Tone", "Review", "Approve"];
 const LANGUAGES = [
@@ -1341,11 +1340,6 @@ export default function ContentStudio() {
                 <article className="translation-card source-card">
                   <div className="translation-card-title"><strong>English</strong><span>Source</span></div>
                   <p>{message || "Generate or enter a message first."}</p>
-                  <MessagePreview
-                    title="English source message"
-                    subtitle={`${form.channel} · Campaign source`}
-                    text={message}
-                  />
                 </article>
                 {translations.map((translation, index) => (
                   <article className="translation-card" key={`${translation.id || translation.language}-${index}`}>
@@ -1354,12 +1348,6 @@ export default function ContentStudio() {
                       <span className={`status-badge status-${translation.status?.toLowerCase().replaceAll("-", "")}`}>{translation.status || "Auto-translated"}</span>
                     </div>
                     <textarea className="indic-text" lang="und" rows={4} value={translation.text} onChange={(event) => setTranslations((items) => items.map((item, itemIndex) => itemIndex === index ? { ...item, text: event.target.value } : item))} />
-                    <MessagePreview
-                      title={`${translation.language} translation`}
-                      subtitle={`${form.channel} · ${translation.status || "Auto-translated"}`}
-                      text={translation.text}
-                      language={translation.language}
-                    />
                     <div className="translation-actions">
                       <button type="button" className="studio-button studio-button-small" onClick={() => saveTranslation(translation)} disabled={Boolean(loadingAction)}><Check size={14} /> Mark reviewed</button>
                       {translation.status === "Reviewed" && <button type="button" className="studio-button studio-button-small" onClick={() => markTranslationApproved(translation)} disabled={Boolean(loadingAction)}>Approve</button>}
@@ -1408,12 +1396,6 @@ export default function ContentStudio() {
                   <article className="variant-card" key={variant.id || `${variant.segment}-${index}`}>
                     <header><strong>{variant.segment}</strong><span>{variant.language || "English"}</span></header>
                     <textarea value={variant.text} rows={5} onChange={(event) => setVariants((items) => items.map((item, itemIndex) => itemIndex === index ? { ...item, text: event.target.value } : item))} />
-                    <MessagePreview
-                      title={`${variant.segment} message`}
-                      subtitle={`${variant.language || "English"} · Audience version`}
-                      text={variant.text}
-                      language={variant.language || "English"}
-                    />
                     {variant.id && <button className="studio-button studio-button-small" type="button" onClick={() => saveVariant(variant)} disabled={Boolean(loadingAction)}><Save size={14} /> Save edit</button>}
                     <button className="studio-button studio-button-small" type="button" onClick={() => regenerateVariant(variant)} disabled={Boolean(loadingAction)}><RefreshCw size={14} /> Regenerate</button>
                   </article>
@@ -1440,17 +1422,7 @@ export default function ContentStudio() {
                   </label>
                 </div>
                 <button className="studio-button" type="button" onClick={previewRecipient} disabled={Boolean(loadingAction)}>Preview message</button>
-                {preview && (
-                  <div className="recipient-preview-result-wrap">
-                    <p className="recipient-preview-result indic-text" lang="und">{preview}</p>
-                    <MessagePreview
-                      title="Personalized recipient preview"
-                      subtitle={`${recipient.language} · Sample audience member`}
-                      text={preview}
-                      language={recipient.language}
-                    />
-                  </div>
-                )}
+                {preview && <p className="recipient-preview-result indic-text" lang="und">{preview}</p>}
               </div>
             </>
           )}
@@ -1480,14 +1452,8 @@ export default function ContentStudio() {
               )}
               {improvedText && (
                 <div className="before-after">
-                  <div>
-                    <strong>Before</strong><p>{message}</p>
-                    <MessagePreview title="Original message" text={message} />
-                  </div>
-                  <div>
-                    <strong>Improved</strong><p>{improvedText}</p>
-                    <MessagePreview title="Improved message" text={improvedText} language="English" />
-                  </div>
+                  <div><strong>Before</strong><p>{message}</p></div>
+                  <div><strong>Improved</strong><p>{improvedText}</p></div>
                   <button className="studio-button studio-button-primary" type="button" onClick={() => updateContentForReview(improvedText)}>Use improved version</button>
                 </div>
               )}
@@ -1618,10 +1584,9 @@ export default function ContentStudio() {
                   <article className="summary-message-card summary-source-card">
                     <div className="summary-card-heading"><strong>English · {form.channel}</strong><span className={`status-badge status-${activeContentStatus.toLowerCase().replaceAll(" ", "")}`}>{activeContentStatus}</span></div>
                     <p>{message || "No content yet."}</p>
-                    <MessagePreview title="English source message" subtitle={`${form.channel} · ${activeContentStatus}`} text={message} />
                   </article>
-                  {translations.map((translation) => <article className="summary-message-card" key={translation.id}><div className="summary-card-heading"><strong>{translation.language}</strong><span className={`status-badge status-${translation.status?.toLowerCase().replaceAll("-", "")}`}>{translation.status}</span></div><p className="indic-text" lang="und">{translation.text}</p><MessagePreview title={`${translation.language} translation`} subtitle={`${form.channel} · ${translation.status || "Auto-translated"}`} text={translation.text} language={translation.language} /></article>)}
-                  {variants.map((variant, index) => <article className="summary-message-card" key={variant.id || index}><div className="summary-card-heading"><strong>{variant.segment}</strong><span>{variant.language || "English"} · Audience version</span></div><p>{variant.text}</p><MessagePreview title={`${variant.segment} message`} subtitle={`${variant.language || "English"} · Audience version`} text={variant.text} language={variant.language || "English"} /></article>)}
+                  {translations.map((translation) => <article className="summary-message-card" key={translation.id}><div className="summary-card-heading"><strong>{translation.language}</strong><span className={`status-badge status-${translation.status?.toLowerCase().replaceAll("-", "")}`}>{translation.status}</span></div><p className="indic-text" lang="und">{translation.text}</p></article>)}
+                  {variants.map((variant, index) => <article className="summary-message-card" key={variant.id || index}><div className="summary-card-heading"><strong>{variant.segment}</strong><span>{variant.language || "English"} · Audience version</span></div><p>{variant.text}</p></article>)}
                 </div>
               )}
               {campaignContentItems.length > 0 && (
@@ -1657,15 +1622,7 @@ export default function ContentStudio() {
                           </span>
                         </button>
                         {!isExpanded && (
-                          <div className="approval-content-preview-wrap">
-                            <p className="approval-content-preview">{item.text}</p>
-                            <MessagePreview
-                              title={`${item.language} · ${item.segment}`}
-                              subtitle={`${item.channel} · ${item.status}`}
-                              text={item.text}
-                              language={item.language}
-                            />
-                          </div>
+                          <p className="approval-content-preview">{item.text}</p>
                         )}
                         {isExpanded && (
                           <div className="approval-content-editor">
@@ -1874,13 +1831,6 @@ export default function ContentStudio() {
                 </button>
               )}
               <div className="history-item-actions">
-                {editingHistoryId !== item.id && (
-                  <MessagePreview
-                    title={item.title || item.topic || "Campaign message"}
-                    subtitle={`${item.channel || "Message"} · ${item.campaign_title || "General history"}`}
-                    text={item.message}
-                  />
-                )}
                 {editingHistoryId === item.id ? (
                   <>
                     <button className="studio-button studio-button-primary studio-button-small" type="button" onClick={() => saveHistoryTitle(item)} disabled={Boolean(loadingAction)}><Save size={14} /> Save title</button>

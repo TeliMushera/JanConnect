@@ -1441,34 +1441,12 @@ def approve_content(
             detail="This content has critical review issues and cannot be approved.",
         )
     content.status = "Approved"
-    if content.campaign_id is not None:
-        campaign_content = (
-            db.query(CampaignContent)
-            .filter(
-                CampaignContent.generated_content_id == content.id,
-                CampaignContent.campaign_id == content.campaign_id,
-                CampaignContent.language == "English",
-                CampaignContent.segment == "All",
-                CampaignContent.channel == content.channel,
-                CampaignContent.text == content.output,
-            )
-            .order_by(CampaignContent.id.desc())
-            .first()
-        )
-        if campaign_content is None:
-            campaign_content = CampaignContent(
-                campaign_id=content.campaign_id,
-                generated_content_id=content.id,
-                created_by=content.created_by,
-                language="English",
-                segment="All",
-                channel=content.channel,
-                text=content.output,
-                status="Approved",
-            )
-            db.add(campaign_content)
-        else:
-            campaign_content.status = "Approved"
+    db.query(CampaignContent).filter(
+        CampaignContent.generated_content_id == content.id,
+        CampaignContent.language == "English",
+        CampaignContent.segment == "All",
+        CampaignContent.text == content.output,
+    ).update({"status": "Approved"})
     db.add(
         ApprovalAudit(
             content_id=content.id,

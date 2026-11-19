@@ -61,7 +61,7 @@ class CampaignWorkflowTests(unittest.TestCase):
             created_by=self.user.id,
         )
 
-        campaign = create_campaign(request, self.db, self.user)
+        campaign = create_campaign(request, self.db)
 
         self.assertEqual(campaign.priority, "High")
         self.assertEqual(campaign.status, "Draft")
@@ -75,7 +75,7 @@ class CampaignWorkflowTests(unittest.TestCase):
             target_segments=[self.segment.id],
         )
 
-        campaign = create_campaign(request, self.db, self.user)
+        campaign = create_campaign(request, self.db)
 
         self.assertEqual(campaign.priority, "Low")
         self.assertEqual(campaign.target_segments, [self.segment.id])
@@ -170,7 +170,7 @@ class CampaignWorkflowTests(unittest.TestCase):
         self.db.commit()
         self.db.refresh(original)
 
-        cloned = clone_campaign(original.id, self.db, self.user)
+        cloned = clone_campaign(original.id, self.db)
 
         self.assertEqual(cloned.title, "Community update (Copy)")
         self.assertEqual(cloned.status, "Draft")
@@ -188,7 +188,7 @@ class CampaignWorkflowTests(unittest.TestCase):
         self.db.commit()
         self.db.refresh(original)
 
-        cloned = clone_campaign(original.id, self.db, self.user)
+        cloned = clone_campaign(original.id, self.db)
 
         self.assertEqual(cloned.priority, "High")
 

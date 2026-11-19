@@ -1,23 +1,20 @@
 import { useEffect, useState } from "react";
-import { ArrowDown, ArrowUp, X } from "lucide-react";
+import { X } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../services/api";
-import "../App.css";
+import "./ManagementPages.css";
+
 function getCurrentUserId() {
   let user;
   try {
     user = JSON.parse(localStorage.getItem("user") || "null");
   } catch {
-    throw new Error(
-      "Your saved user session is invalid. Please sign in again.",
-    );
+    throw new Error("Your saved user session is invalid. Please sign in again.");
   }
 
   const userId = Number(user?.user_id);
   if (!Number.isInteger(userId) || userId < 1) {
-    throw new Error(
-      "Could not identify the signed-in user. Please sign in again.",
-    );
+    throw new Error("Could not identify the signed-in user. Please sign in again.");
   }
   return userId;
 }
@@ -67,7 +64,6 @@ const statuses = [
   "Running",
   "Completed",
   "Failed",
-  "Cancelled",
 ];
 
 function formatCampaignDate(value) {
@@ -75,11 +71,7 @@ function formatCampaignDate(value) {
 
   const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   const date = dateOnly
-    ? new Date(
-        Number(dateOnly[1]),
-        Number(dateOnly[2]) - 1,
-        Number(dateOnly[3]),
-      )
+    ? new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]))
     : new Date(value);
   if (Number.isNaN(date.getTime())) return value;
 
@@ -201,11 +193,7 @@ export default function CampaignManagement() {
       }
       setSegmentsLoading(false);
       if (templateResult.status === "fulfilled") {
-        setTemplates(
-          Array.isArray(templateResult.value.data)
-            ? templateResult.value.data
-            : [],
-        );
+        setTemplates(Array.isArray(templateResult.value.data) ? templateResult.value.data : []);
       } else {
         setMessage(getErrorMessage(templateResult.reason));
       }
@@ -267,16 +255,6 @@ export default function CampaignManagement() {
         ? previous[field].filter((item) => item !== value)
         : [...previous[field], value],
     }));
-  }
-
-  function moveChannel(index, direction) {
-    setForm((previous) => {
-      const next = [...previous.channels];
-      const target = index + direction;
-      if (target < 0 || target >= next.length) return previous;
-      [next[index], next[target]] = [next[target], next[index]];
-      return { ...previous, channels: next };
-    });
   }
 
   function resetForm() {
@@ -357,16 +335,16 @@ export default function CampaignManagement() {
   }
 
   const viewCampaign = (campaign) => {
-    alert(
-      `Campaign Details\n\n` +
-        `Title: ${campaign.title}\n` +
-        `Type: ${campaign.campaign_type}\n` +
-        `Objective: ${campaign.objective}\n` +
-        `Priority: ${campaign.priority}\n` +
-        `Status: ${campaign.status}\n` +
-        `Channels: ${(campaign.channels || []).join(", ")}`,
-    );
-  };
+  alert(
+    `Campaign Details\n\n` +
+    `Title: ${campaign.title}\n` +
+    `Type: ${campaign.campaign_type}\n` +
+    `Objective: ${campaign.objective}\n` +
+    `Priority: ${campaign.priority}\n` +
+    `Status: ${campaign.status}\n` +
+    `Channels: ${(campaign.channels || []).join(", ")}`
+  );
+};
 
   async function cloneCampaign(id) {
     try {
@@ -412,374 +390,346 @@ export default function CampaignManagement() {
       {message && <p className="notice">{message}</p>}
 
       {showForm && (
-        <div className="modal-backdrop" role="dialog" aria-modal="true">
-          <section className="task-card modal-card modal-wide">
+      <div className="modal-backdrop" role="dialog" aria-modal="true">
+      <section className="task-card modal-card modal-wide">
+        <button type="button" className="modal-close" aria-label="Close form" onClick={resetForm}>
+            <X size={18} />
+          </button>
+        <h2>{editingId ? "Edit campaign" : "Create a campaign"}</h2>
+
+        <div className="wizard-steps">
+          {[1, 2, 3, 4].map((number) => (
             <button
               type="button"
-              className="modal-close"
-              aria-label="Close form"
-              onClick={resetForm}
+              key={number}
+              className={step === number ? "wizard-step active" : "wizard-step"}
+              onClick={() => setStep(number)}
             >
-              <X size={18} />
+              {number}.{" "}
+              {["Basic Info", "Audience", "Delivery", "Review"][number - 1]}
             </button>
-            <h2>{editingId ? "Edit campaign" : "Create a campaign"}</h2>
+          ))}
+        </div>
 
-            <div className="wizard-steps">
-              {[1, 2, 3, 4].map((number) => (
-                <button
-                  type="button"
-                  key={number}
-                  className={
-                    step === number ? "wizard-step active" : "wizard-step"
-                  }
-                  onClick={() => setStep(number)}
-                >
-                  {number}.{" "}
-                  {["Basic Info", "Audience", "Delivery", "Review"][number - 1]}
-                </button>
-              ))}
-            </div>
+        <form
+          className="task-form"
+          onSubmit={(event) => {
+            event.preventDefault();
 
-            <form
-              className="task-form"
-              onSubmit={(event) => {
-                event.preventDefault();
+            if (step !== 4) {
+              return;
+            }
 
-                if (step !== 4) {
-                  return;
-                }
+            saveCampaign(event);
+          }}
+        >
+          {step === 1 && (
+            <>
+              <label>
+                Use a saved template
+                <select value={selectedTemplateId} onChange={useTemplate}>
+                  <option value="">Start without a template</option>
 
-                saveCampaign(event);
-              }}
-            >
-              {step === 1 && (
-                <>
-                  <label>
-                    Use a saved template
-                    <select value={selectedTemplateId} onChange={useTemplate}>
-                      <option value="">Start without a template</option>
-
-                      {templates.map((template) => (
-                        <option key={template.id} value={String(template.id)}>
-                          {template.name || template.title}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-
-                  {templatePreview && (
-                    <div className="preview-panel">
-                      <h3>Template message preview</h3>
-                      <p>{templatePreview}</p>
-                      <p className="helper-text">
-                        Sample values: name = Ananya, area = Bengaluru.
-                      </p>
-                    </div>
-                  )}
-                  <label>
-                    Campaign title
-                    <input
-                      name="title"
-                      value={form.title}
-                      onChange={updateField}
-                      required
-                    />
-                  </label>
-
-                  <label>
-                    Campaign type
-                    <select
-                      name="campaign_type"
-                      value={form.campaign_type}
-                      onChange={(event) => {
-                        const value = event.target.value;
-                        setForm({
-                          ...form,
-                          campaign_type: value,
-                          priority:
-                            value === "Emergency Alert"
-                              ? "High"
-                              : form.priority,
-                        });
-                      }}
-                    >
-                      <option>Awareness</option>
-                      <option>Emergency Alert</option>
-                      <option>Educational</option>
-                      <option>Organizational Announcement</option>
-                    </select>
-                  </label>
-
-                  <label>
-                    Objective
-                    <textarea
-                      name="objective"
-                      value={form.objective}
-                      onChange={updateField}
-                      rows="3"
-                      placeholder="What should this campaign achieve?"
-                    />
-                  </label>
-
-                  <label>
-                    Description
-                    <textarea
-                      name="description"
-                      value={form.description}
-                      onChange={updateField}
-                      rows="3"
-                    />
-                  </label>
-                </>
-              )}
-              {step === 2 && (
-                <section className="campaign-step-content">
-                  <div className="campaign-step-heading">
-                    <span className="campaign-step-number">STEP 2</span>
-                    <h3>Choose your audience</h3>
-                    <p>
-                      Select the audience groups that should receive this
-                      announcement.
-                    </p>
-                  </div>
-
-                  {segmentsLoading && (
-                    <div className="campaign-info-panel">
-                      Loading audience segments...
-                    </div>
-                  )}
-
-                  {!segmentsLoading && segmentsError && (
-                    <div className="campaign-error-panel">
-                      <strong>We couldn't load your segments.</strong>
-                      <p>{segmentsError}</p>
-                      <button
-                        type="button"
-                        className="button-secondary"
-                        onClick={loadSegments}
-                      >
-                        Try again
-                      </button>
-                    </div>
-                  )}
-
-                  {!segmentsLoading &&
-                    !segmentsError &&
-                    segments.length === 0 && (
-                      <div className="campaign-info-panel">
-                        <h4>No audience segments yet</h4>
-                        <p>
-                          Go to the Segments page, create an audience group, and
-                          return here. You can continue without selecting a
-                          segment for this draft.
-                        </p>
-                      </div>
-                    )}
-
-                  {!segmentsLoading &&
-                    !segmentsError &&
-                    segments.length > 0 && (
-                      <>
-                        <div className="campaign-selection-summary">
-                          <strong>{form.target_segments.length}</strong>{" "}
-                          segment(s) selected
-                        </div>
-
-                        <div className="campaign-segment-list">
-                          {segments.map((segment) => (
-                            <label
-                              className="campaign-segment-option"
-                              key={segment.id}
-                            >
-                              <input
-                                type="checkbox"
-                                checked={form.target_segments.includes(
-                                  Number(segment.id),
-                                )}
-                                onChange={() =>
-                                  toggleItem(
-                                    "target_segments",
-                                    Number(segment.id),
-                                  )
-                                }
-                              />
-
-                              <span className="campaign-segment-details">
-                                <strong>{segment.name}</strong>
-                                <span>
-                                  {segment.description || "Audience group"}
-                                </span>
-                              </span>
-
-                              <span className="campaign-segment-check">
-                                {form.target_segments.includes(
-                                  Number(segment.id),
-                                )
-                                  ? "Selected"
-                                  : "Select"}
-                              </span>
-                            </label>
-                          ))}
-                        </div>
-                      </>
-                    )}
-                </section>
-              )}
-
-              {step === 3 && (
-                <>
-                  <h3>Delivery channels</h3>
-
-                  {["WhatsApp", "Push", "SMS", "Email"].map((channel) => (
-                    <label className="check-row" key={channel}>
-                      <input
-                        type="checkbox"
-                        checked={form.channels.includes(channel)}
-                        onChange={() => toggleItem("channels", channel)}
-                      />
-                      {channel}
-                    </label>
+                  {templates.map((template) => (
+                    <option key={template.id} value={String(template.id)}>
+                      {template.name || template.title}
+                    </option>
                   ))}
-                  {form.channels.length > 0 && (
-                    <div className="channel-fallback-order">
-                      <strong>Fallback order</strong>
-                      <small>Recipients start on their preferred available channel. After a provider failure, JanConnect continues through the remaining channels in this order, rechecking consent and approved content.</small>
-                      <ol>
-                        {form.channels.map((channel, index) => (
-                          <li key={channel}>
-                            <span>{index + 1}</span>{channel}
-                            <button type="button" onClick={() => moveChannel(index, -1)} disabled={index === 0} aria-label={`Move ${channel} earlier`}><ArrowUp size={15} /></button>
-                            <button type="button" onClick={() => moveChannel(index, 1)} disabled={index === form.channels.length - 1} aria-label={`Move ${channel} later`}><ArrowDown size={15} /></button>
-                          </li>
-                        ))}
-                      </ol>
-                    </div>
-                  )}
+                </select>
+              </label>
 
-                  <div className="form-grid">
-                    <label>
-                      Start date and time
-                      <input
-                        type="datetime-local"
-                        name="start_date"
-                        value={form.start_date}
-                        onChange={updateField}
-                      />
-                    </label>
+              {templatePreview && (
+                <div className="preview-panel">
+                  <h3>Template message preview</h3>
+                  <p>{templatePreview}</p>
+                  <p className="helper-text">
+                    Sample values: name = Ananya, area = Bengaluru.
+                  </p>
+                </div>
+              )}
+              <label>
+                Campaign title
+                <input
+                  name="title"
+                  value={form.title}
+                  onChange={updateField}
+                  required
+                />
+              </label>
 
-                    <label>
-                      End date and time
-                      <input
-                        type="datetime-local"
-                        name="end_date"
-                        value={form.end_date}
-                        onChange={updateField}
-                      />
-                    </label>
-                  </div>
+              <label>
+                Campaign type
+                <select
+                  name="campaign_type"
+                  value={form.campaign_type}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    setForm({
+                      ...form,
+                      campaign_type: value,
+                      priority:
+                        value === "Emergency Alert" ? "High" : form.priority,
+                    });
+                  }}
+                >
+                  <option>Awareness</option>
+                  <option>Emergency Alert</option>
+                  <option>Educational</option>
+                  <option>Organizational Announcement</option>
+                </select>
+              </label>
 
-                  <label>
-                    Priority
-                    <select
-                      name="priority"
-                      value={
-                        form.campaign_type === "Emergency Alert"
-                          ? "High"
-                          : form.priority
-                      }
-                      disabled={form.campaign_type === "Emergency Alert"}
-                      onChange={updateField}
-                    >
-                      <option>Low</option>
-                      <option>Normal</option>
-                      <option>High</option>
-                    </select>
-                    {form.campaign_type === "Emergency Alert" && (
-                      <p className="helper-text">
-                        Emergency Alert campaigns always use High priority.
-                      </p>
-                    )}
-                  </label>
-                </>
+              <label>
+                Objective
+                <textarea
+                  name="objective"
+                  value={form.objective}
+                  onChange={updateField}
+                  rows="3"
+                  placeholder="What should this campaign achieve?"
+                />
+              </label>
+
+              <label>
+                Description
+                <textarea
+                  name="description"
+                  value={form.description}
+                  onChange={updateField}
+                  rows="3"
+                />
+              </label>
+
+            </>
+          )}
+          {step === 2 && (
+            <section className="campaign-step-content">
+              <div className="campaign-step-heading">
+                <span className="campaign-step-number">STEP 2</span>
+                <h3>Choose your audience</h3>
+                <p>
+                  Select the audience groups that should receive this
+                  announcement.
+                </p>
+              </div>
+
+              {segmentsLoading && (
+                <div className="campaign-info-panel">
+                  Loading audience segments...
+                </div>
               )}
 
-              {step === 4 && (
-                <div className="preview-panel">
-                  <h3>Review your campaign</h3>
+              {!segmentsLoading && segmentsError && (
+                <div className="campaign-error-panel">
+                  <strong>We couldn't load your segments.</strong>
+                  <p>{segmentsError}</p>
+                  <button
+                    type="button"
+                    className="button-secondary"
+                    onClick={loadSegments}
+                  >
+                    Try again
+                  </button>
+                </div>
+              )}
+
+              {!segmentsLoading && !segmentsError && segments.length === 0 && (
+                <div className="campaign-info-panel">
+                  <h4>No audience segments yet</h4>
                   <p>
-                    <strong>Title:</strong> {form.title}
-                  </p>
-                  <p>
-                    <strong>Type:</strong> {form.campaign_type}
-                  </p>
-                  <p>
-                    <strong>Objective:</strong>{" "}
-                    {form.objective || "Not specified"}
-                  </p>
-                  <p>
-                    <strong>Segments:</strong> {form.target_segments.length}
-                  </p>
-                  <p>
-                    <strong>Channels:</strong>{" "}
-                    {form.channels.join(", ") || "None selected"}
-                  </p>
-                  <p>
-                    <strong>Priority:</strong>{" "}
-                    {form.campaign_type === "Emergency Alert"
-                      ? "High"
-                      : form.priority}
-                  </p>
-                  <p>
-                    <strong>Status:</strong> Draft
-                  </p>
-                  <p>
-                    Saving will create a draft. You can update its status later.
+                    Go to the Segments page, create an audience group, and
+                    return here. You can continue without selecting a segment
+                    for this draft.
                   </p>
                 </div>
               )}
 
-              <div className="task-actions">
-                {step > 1 && (
-                  <button
-                    type="button"
-                    className="button-secondary"
-                    onClick={() => setStep(step - 1)}
-                  >
-                    Previous
-                  </button>
-                )}
+              {!segmentsLoading && !segmentsError && segments.length > 0 && (
+                <>
+                  <div className="campaign-selection-summary">
+                    <strong>{form.target_segments.length}</strong> segment(s)
+                    selected
+                  </div>
 
-                {step < 4 ? (
-                  <button
-                    type="button"
-                    className="button-primary"
-                    onClick={() => {
-                      setStep((current) => {
-                        const nextStep = Math.min(current + 1, 4);
-                        console.log("Campaign step:", current, "→", nextStep);
-                        return nextStep;
-                      });
-                    }}
-                  >
-                    Next
-                  </button>
-                ) : (
-                  <button type="submit" className="button-primary">
-                    Save as Draft
-                  </button>
-                )}
+                  <div className="campaign-segment-list">
+                    {segments.map((segment) => (
+                      <label
+                        className="campaign-segment-option"
+                        key={segment.id}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={form.target_segments.includes(
+                            Number(segment.id),
+                          )}
+                          onChange={() =>
+                            toggleItem("target_segments", Number(segment.id))
+                          }
+                        />
 
-                <button
-                  type="button"
-                  className="button-secondary"
-                  onClick={resetForm}
-                >
-                  Cancel
-                </button>
+                        <span className="campaign-segment-details">
+                          <strong>{segment.name}</strong>
+                          <span>{segment.description || "Audience group"}</span>
+                        </span>
+
+                        <span className="campaign-segment-check">
+                          {form.target_segments.includes(Number(segment.id))
+                            ? "Selected"
+                            : "Select"}
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                </>
+              )}
+            </section>
+          )}
+
+          {step === 3 && (
+            <>
+              <h3>Delivery channels</h3>
+
+              {[
+                "Email",
+                "SMS",
+                "WhatsApp",
+                "Mobile App",
+                "Web",
+                "Social Media",
+              ].map((channel) => (
+                <label className="check-row" key={channel}>
+                  <input
+                    type="checkbox"
+                    checked={form.channels.includes(channel)}
+                    onChange={() => toggleItem("channels", channel)}
+                  />
+                  {channel}
+                </label>
+              ))}
+
+              <div className="form-grid">
+                <label>
+                  Start date and time
+                  <input
+                    type="datetime-local"
+                    name="start_date"
+                    value={form.start_date}
+                    onChange={updateField}
+                  />
+                </label>
+
+                <label>
+                  End date and time
+                  <input
+                    type="datetime-local"
+                    name="end_date"
+                    value={form.end_date}
+                    onChange={updateField}
+                  />
+                </label>
               </div>
-            </form>
-          </section>
-        </div>
+
+              <label>
+                Priority
+                <select
+                  name="priority"
+                  value={
+                    form.campaign_type === "Emergency Alert"
+                      ? "High"
+                      : form.priority
+                  }
+                  disabled={form.campaign_type === "Emergency Alert"}
+                  onChange={updateField}
+                >
+                  <option>Low</option>
+                  <option>Normal</option>
+                  <option>High</option>
+                </select>
+                {form.campaign_type === "Emergency Alert" && (
+                  <p className="helper-text">
+                    Emergency Alert campaigns always use High priority.
+                  </p>
+                )}
+              </label>
+            </>
+          )}
+
+          {step === 4 && (
+            <div className="preview-panel">
+              <h3>Review your campaign</h3>
+              <p>
+                <strong>Title:</strong> {form.title}
+              </p>
+              <p>
+                <strong>Type:</strong> {form.campaign_type}
+              </p>
+              <p>
+                <strong>Objective:</strong> {form.objective || "Not specified"}
+              </p>
+              <p>
+                <strong>Segments:</strong> {form.target_segments.length}
+              </p>
+              <p>
+                <strong>Channels:</strong>{" "}
+                {form.channels.join(", ") || "None selected"}
+              </p>
+              <p>
+                <strong>Priority:</strong>{" "}
+                {form.campaign_type === "Emergency Alert"
+                  ? "High"
+                  : form.priority}
+              </p>
+              <p>
+                <strong>Status:</strong> Draft
+              </p>
+              <p>
+                Saving will create a draft. You can update its status later.
+              </p>
+            </div>
+          )}
+
+          <div className="task-actions">
+            {step > 1 && (
+              <button
+                type="button"
+                className="button-secondary"
+                onClick={() => setStep(step - 1)}
+              >
+                Previous
+              </button>
+            )}
+
+            {step < 4 ? (
+              <button
+                type="button"
+                className="button-primary"
+                onClick={() => {
+                  setStep((current) => {
+                    const nextStep = Math.min(current + 1, 4);
+                    console.log("Campaign step:", current, "→", nextStep);
+                    return nextStep;
+                  });
+                }}
+              >
+                Next
+              </button>
+            ) : (
+              <button type="submit" className="button-primary">
+                Save as Draft
+              </button>
+            )}
+
+            <button
+              type="button"
+              className="button-secondary"
+              onClick={resetForm}
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      </section>
+      </div>
       )}
 
       <section className="task-card">
@@ -807,28 +757,15 @@ export default function CampaignManagement() {
             <article className="template-item campaign-card" key={campaign.id}>
               <div className="campaign-card-main">
                 <div className="campaign-card-topline">
-                  <span
-                    className={`campaign-type-pill type-${campaign.campaign_type?.toLowerCase().replaceAll(" ", "-")}`}
-                  >
-                    {campaign.campaign_type}
-                  </span>
-                  <span
-                    className={`status-badge status-${campaign.status.toLowerCase().replaceAll(" ", "-")}`}
-                  >
-                    {campaign.status}
-                  </span>
+                  <span className={`campaign-type-pill type-${campaign.campaign_type?.toLowerCase().replaceAll(" ", "-")}`}>{campaign.campaign_type}</span>
+                  <span className={`status-badge status-${campaign.status.toLowerCase().replaceAll(" ", "-")}`}>{campaign.status}</span>
                 </div>
                 <h3>{campaign.title}</h3>
-                <p className="campaign-description">
-                  {campaign.description ||
-                    "No campaign description has been added yet."}
-                </p>
+                <p className="campaign-description">{campaign.description || "No campaign description has been added yet."}</p>
                 <div className="campaign-detail-grid">
                   <div className="campaign-detail-priority">
                     <span>Priority</span>
-                    <strong
-                      className={`priority-value priority-${campaign.priority?.toLowerCase() || "normal"}`}
-                    >
+                    <strong className={`priority-value priority-${campaign.priority?.toLowerCase() || "normal"}`}>
                       {campaign.priority}
                     </strong>
                   </div>
@@ -841,24 +778,10 @@ export default function CampaignManagement() {
                     </strong>
                   </div>
                 </div>
-                <div
-                  className="campaign-channel-list"
-                  aria-label="Delivery channels"
-                >
-                  {(campaign.channels || []).length ? (
-                    campaign.channels.map((channel) => (
-                      <span
-                        className={`channel-badge channel-${channel.toLowerCase()}`}
-                        key={channel}
-                      >
-                        {channel}
-                      </span>
-                    ))
-                  ) : (
-                    <span className="campaign-no-channels">
-                      No channels selected
-                    </span>
-                  )}
+                <div className="campaign-channel-list" aria-label="Delivery channels">
+                  {(campaign.channels || []).length
+                    ? campaign.channels.map((channel) => <span className={`channel-badge channel-${channel.toLowerCase()}`} key={channel}>{channel}</span>)
+                    : <span className="campaign-no-channels">No channels selected</span>}
                 </div>
               </div>
               <div className="task-actions campaign-card-actions">
@@ -868,23 +791,6 @@ export default function CampaignManagement() {
                 >
                   Build content <span aria-hidden="true">→</span>
                 </Link>
-                {[
-                  "Approved",
-                  "Scheduled",
-                  "Running",
-                  "Completed",
-                  "Failed",
-                ].includes(campaign.status) && (
-                  <Link
-                    className="button-primary"
-                    to={`/dashboard/campaigns/${campaign.id}/launch`}
-                  >
-                    {["Approved", "Scheduled"].includes(campaign.status)
-                      ? "Launch"
-                      : "Delivery"}{" "}
-                    <span aria-hidden="true">→</span>
-                  </Link>
-                )}
                 <button
                   className="button-secondary"
                   onClick={() => editCampaign(campaign)}

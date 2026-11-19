@@ -1,6 +1,5 @@
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Request, status
-from fastapi.responses import Response
+from fastapi import APIRouter, Body, Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
@@ -8,7 +7,6 @@ from app.database import get_db
 from app.models.role import Role
 from app.models.user import User
 from app.schemas.auth import RegisterRequest
-from app.services.login_limit import enforce_login_rate_limit
 from app.core.security import (
     hash_password,
     verify_password,
@@ -25,7 +23,6 @@ DEFAULT_ROLES = [
     ("Campaign Manager", "Manages awareness campaigns"),
     ("Communication Team", "Creates and communicates public messages"),
 ]
-PUBLIC_REGISTRATION_ROLES = {"campaign manager", "communication team"}
 
 
 def seed_default_roles(db: Session) -> None:
@@ -68,11 +65,13 @@ def register_user(
             )
 
 
+        # Only allow non-admin roles during public registration.
         requested_role_name = str(payload.role).strip()
-        if requested_role_name.lower() not in PUBLIC_REGISTRATION_ROLES:
+
+        if requested_role_name.lower() == "admin":
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="This role cannot be assigned through public registration.",
+                detail="Admin accounts cannot be created through public registration.",
             )
 
         requested_role = (
@@ -157,14 +156,6 @@ def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    token_version = payload.get("ver", 0)
-    if not isinstance(token_version, int) or token_version != user.token_version:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="This authentication token has been revoked.",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-
     if not user.is_active:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -197,13 +188,10 @@ def require_role(*allowed_roles: str):
 
 @router.post("/login")
 def login_user(
-    request: Request,
     email: str = Body(..., embed=True),
     password: str = Body(..., embed=True),
     db: Session = Depends(get_db),
 ):
-    client_id = request.client.host if request.client else "unknown"
-    enforce_login_rate_limit(client_id)
     normalized_email = email.strip().lower()
 
     user = db.query(User).filter(User.email == normalized_email).first()
@@ -220,7 +208,7 @@ def login_user(
             detail="Your account is inactive.",
         )
 
-    access_token = create_access_token(user.id, user.token_version)
+    access_token = create_access_token(user.id)
 
     return {
         "access_token": access_token,
@@ -247,13 +235,3 @@ def get_my_profile(
         "role": current_user.role.name,
         "is_active": current_user.is_active,
     }
-
-
-@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
-def logout_user(
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-):
-    current_user.token_version += 1
-    db.commit()
-    return Response(status_code=status.HTTP_204_NO_CONTENT)

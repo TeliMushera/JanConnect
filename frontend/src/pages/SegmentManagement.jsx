@@ -45,8 +45,6 @@ export default function SegmentManagement() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [segmentsLoading, setSegmentsLoading] = useState(true);
-  const [segmentsLoadError, setSegmentsLoadError] = useState("");
   const [editingId, setEditingId] = useState(null);
   const [showForm, setShowForm] = useState(false);
   const [selectedSegment, setSelectedSegment] = useState(null);
@@ -87,27 +85,14 @@ export default function SegmentManagement() {
   };
 
   async function loadSegments() {
-    setSegmentsLoading(true);
-    setSegmentsLoadError("");
     try {
       const response = await api.get("/api/segments/");
       const data = response.data;
-      const loadedSegments = Array.isArray(data)
-        ? data
-        : data?.segments || data?.items;
-      if (!Array.isArray(loadedSegments)) {
-        throw new Error("The server returned an unexpected segments response.");
-      }
-      setSegments(loadedSegments);
+      setSegments(
+        Array.isArray(data) ? data : data.segments || data.items || [],
+      );
     } catch (err) {
-      const message =
-        err.response?.data?.detail ||
-        err.message ||
-        "Could not load segments.";
-      setError(message);
-      setSegmentsLoadError(message);
-    } finally {
-      setSegmentsLoading(false);
+      setError(err.response?.data?.detail || "Could not load segments.");
     }
   }
 
@@ -596,13 +581,7 @@ function updateRule(index, key, value) {
           </button>
         </div>
 
-        {segmentsLoading ? (
-          <p className="segment-empty">Loading saved segments...</p>
-        ) : segmentsLoadError ? (
-          <p className="segment-empty">
-            Saved segments could not be loaded. Refresh to try again.
-          </p>
-        ) : segments.length === 0 ? (
+        {segments.length === 0 ? (
           <p className="segment-empty">
             No segments saved yet. Click "New segment" to create your first one.
           </p>
@@ -628,14 +607,7 @@ function updateRule(index, key, value) {
                       {(segment.filter_rules?.rules || []).length} rules ·{" "}
                       {segment.filter_rules?.logic || "AND"}
                     </td>
-                    <td>
-                      {segment.member_count ?? "—"}
-                      {segment.member_count_error && (
-                        <small className="segment-count-error" role="status">
-                          Count unavailable: {segment.member_count_error}
-                        </small>
-                      )}
-                    </td>
+                    <td>{segment.member_count ?? "—"}</td>
                     <td>
                       <div className="segment-row-actions">
                         <button

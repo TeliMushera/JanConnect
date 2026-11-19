@@ -21,12 +21,10 @@ from app.schemas.audience_upload import (
     AudienceUploadFailure,
     AudienceUploadSummary,
 )
-from app.routers.auth import get_current_user
 
 router = APIRouter(
     prefix="/api/audience",
     tags=["Audience Management"],
-    dependencies=[Depends(get_current_user)],
 )
 
 
@@ -342,3 +340,4 @@ def delete_audience_member(
     db.delete(member)
     db.commit()
     return None
+
